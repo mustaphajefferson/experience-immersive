@@ -112,6 +112,8 @@ Dernière mise à jour : 28.11.2026 (vitrine ordinateur et tablette · app en v1
 - **Le tiroir d'outils** du scrapbook — voir les décisions ci-dessous.
 - **Le retrait automatique** — les commandes de zoom apparaissent au premier geste sur la page et s'effacent après deux secondes d'immobilité. L'astuce du scrapbook ne s'affiche qu'à la première ouverture.
 
+Les quatre existent aussi comme composants du plugin Figma, sous les mêmes noms.
+
 ## 5. Décisions prises
 
 - **Nom : SCRAP.** Verbe : **capturer**.
