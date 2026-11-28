@@ -104,7 +104,17 @@ def main() -> None:
 
     cible = SITE / "assets" / "affiches"
     shutil.copytree(RACINE / "assets" / "affiches", cible, dirs_exist_ok=True)
-    print(f"tokens.css généré ; affiches copiées dans {cible.relative_to(RACINE)}")
+    # La vitrine rejoue les affiches vivantes de l'app : on reprend leur CSS tel quel.
+    app_css = (SITE / "css" / "app.css").read_text(encoding="utf-8")
+    debut = app_css.find("v11 — L'AFFICHE VIVANTE")
+    fin = app_css.find("LA DENSITÉ : replis")
+    if debut > 0 and fin > debut:
+        debut = app_css.rfind("/*", 0, debut)
+        fin = app_css.rfind("/*", 0, fin)
+        (SITE / "vitrine" / "vivantes.css").write_text(
+            "/* Généré par site/tools/build.py : copie du CSS des affiches vivantes de css/app.css */\n" + app_css[debut:fin],
+            encoding="utf-8")
+    print(f"tokens.css et vitrine/vivantes.css générés ; affiches copiées dans {cible.relative_to(RACINE)}")
 
 
 if __name__ == "__main__":

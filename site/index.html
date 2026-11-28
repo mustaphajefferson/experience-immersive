@@ -10,6 +10,21 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="SCRAP">
+  <script>
+    /* Deux expériences derrière la même adresse :
+     * - téléphone : l'app SCRAP ;
+     * - ordinateur et tablette : la vitrine (vitrine/).
+     * On décide sur la taille de l'écran (pas de la fenêtre), pour qu'un iPhone
+     * tourné à l'horizontale reste sur l'app. ?app force l'app pour la session,
+     * et l'app ajoutée à l'écran d'accueil reste toujours l'app. */
+    (function () {
+      var force = /[?&]app\b/.test(location.search);
+      try { if (force) sessionStorage.setItem("scrap-app", "1"); force = force || sessionStorage.getItem("scrap-app") === "1"; } catch (e) {}
+      var autonome = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone;
+      var petit = Math.min(screen.width, screen.height) < 600;
+      if (!petit && !force && !autonome) location.replace("vitrine/");
+    })();
+  </script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icone-512.png">
   <link rel="apple-touch-icon" href="icone-180.png">

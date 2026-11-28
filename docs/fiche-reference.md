@@ -2,7 +2,7 @@
 
 *À lire au début de chaque nouvelle conversation. C'est la source de vérité du projet : si une décision change, on met cette fiche à jour.*
 
-Dernière mise à jour : 19.11.2026 (v13 : l'interface se range — tiroir d'outils, replis, feuilles de choix)
+Dernière mise à jour : 28.11.2026 (vitrine ordinateur et tablette ; v13 pour l'app)
 
 ---
 
@@ -173,3 +173,22 @@ Dernière mise à jour : 19.11.2026 (v13 : l'interface se range — tiroir d'out
 - **Les pistes immersives** sont dans « pistes-immersives ». **La liste d'animations** et ce qui reste à faire sont dans « animations-transitions ». **L'analyse de densité** et ce qui reste à ranger sont dans « densite-interface ».
 - **Clé du fond de carte :** CARTO, dans `site/js/config.js`. **À faire une fois :** la limiter au domaine `mustaphajefferson.github.io`.
 - **Fichiers du site :** `config.js` (clés, réglages, liste des affiches vivantes), `data.js` (compte démo, catalogue, carnets, personnes, semis de la carte), `noyau.js` (**composants, dont `repli()`, `boutonChoix()` et `ouvrirFeuille()`**), `effets.js` (inclinaison, étoiles, FLIP, page qui se tourne, pluie d'étoiles, chargement des affiches), `carte.js`, `mur.js`, `camera.js` (contours, redressement, reconnaissance des affiches vivantes), `ecrans.js`, `app.js`.
+
+## 9. La vitrine (ordinateur et tablette)
+
+- **Deux expériences derrière la même adresse.** Téléphone : l'app. Ordinateur et tablette (iPad compris) : la vitrine, `site/vitrine/`, comme le site d'une app qui existerait vraiment. Le choix se fait sur la **taille de l'écran** (le plus petit côté sous 600 px = téléphone), pas de la fenêtre : un iPhone tourné reste sur l'app. `?app` force l'app pour la session ; l'app ajoutée à l'écran d'accueil reste toujours l'app.
+- **Ce n'est pas une maquette de téléphone :** une expérience au défilement qui explique le concept en le faisant essayer. Dix temps :
+  1. **Ouverture** — les 35 affiches se chargent (compteur rouge), puis la page se **déchire** en deux.
+  2. **Le mur** — « Ta ville en morceaux. », quinze affiches scotchées qu'on peut **attraper et lancer** ; elles suivent la souris en profondeur et se dispersent au défilement.
+  3. **Le constat** — le texte s'allume mot à mot, deux bandes d'affiches glissent en sens contraire.
+  4. **Capturer** (épinglé) — le viseur se verrouille sur *Mal de Ojo*, le tour se trace, flash, le numéro défile jusqu'à **N° 004 · Mythique**, le papier **se décolle du mur** (trace de colle) et part, tamponné.
+  5. **La rareté** — piste horizontale de 14 scraps du N° 002 au N° 112, paliers mythique / rare / peu vue / commune ; chaque carte **se creuse** sous la souris, reflet holo sur les holos.
+  6. **Le scrapbook jouable** — déplacer et lancer, **scotcher** (5 scotchs), **déchirer au geste** (le morceau tombe), **10 fonds** qui s'ouvrent en cercle depuis le clic, ranger / éparpiller, tout recoller.
+  7. **Les collections** — les 12, avec compteur ; Concerts à 7/8 : « Capturer le dernier » remplit la case, puis le **pack** s'ouvre en **tirant la languette**, et le scrap exclusif sort sous une pluie d'étoiles.
+  8. **Sortir** (épinglé) — la carte de Belleville se dessine, les repères tombent, le chemin à pied se trace.
+  9. **Affiches vivantes** — *Colle fraîche* et *Terrain vague*, **les mêmes fichiers et le même CSS que l'app** (copié au build), la souris remplace l'inclinaison, un clic les secoue.
+  10. **Sans pression** puis **Télécharger** — les engagements, trois tampons, un bandeau qui accélère avec le défilement ; le logo s'assemble lettre par lettre, bouton « Télécharger sur iPhone » (pas le badge Apple, qui est une marque) et **QR code** qui ouvre l'app sur le téléphone.
+- **Outils :** GSAP 3.15 (ScrollTrigger, Draggable, Inertia, SplitText, Flip, DrawSVG, ScrambleText, CustomEase — tous gratuits depuis 2025) et Lenis pour le défilement doux, **dans `site/vendor/`** : rien ne dépend d'un CDN le jour de la soutenance (sauf la police Inter).
+- **Fichiers :** `vitrine/index.html`, `vitrine/vitrine.css`, `vitrine/vitrine.js`, `vitrine/qr.svg`. `vitrine/vivantes.css` est **généré** par `site/tools/build.py` à partir de `css/app.css` (bloc des affiches vivantes) : on ne le modifie pas à la main.
+- **Si on change l'adresse du site**, régénérer le QR : `python3 -c "import qrcode, qrcode.image.svg; qrcode.make('URL', image_factory=qrcode.image.svg.SvgPathImage, box_size=10, border=1).save('site/vitrine/qr.svg')"`.
+
