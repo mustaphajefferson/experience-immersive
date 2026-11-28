@@ -2,7 +2,7 @@
 
 *À lire au début de chaque nouvelle conversation. C'est la source de vérité du projet : si une décision change, on met cette fiche à jour.*
 
-Dernière mise à jour : 28.11.2026 (vitrine ordinateur et tablette ; v13 pour l'app)
+Dernière mise à jour : 28.11.2026 (vitrine ordinateur et tablette · app en v13 · plugin Figma en v5)
 
 ---
 
@@ -154,7 +154,7 @@ Dernière mise à jour : 28.11.2026 (vitrine ordinateur et tablette ; v13 pour l
 ## 6. Fichiers
 
 - **Figma :** fichier « experience-immersive ». Connecteur limité à 6 appels par mois : il sert à lire, pas à écrire.
-- **Plugin Figma v4 (`figma-plugin/`)**.
+- **Plugin Figma v5 (`figma-plugin/`)** — voir § 8.
 - **Google Doc « experience immersive »** : dossier partagé.
 - **Dépôt GitHub `experience-immersive`** : plugin, tokens, affiches, affiches vivantes, site prototype (`site/`, déployé par `.github/workflows/pages.yml`).
 
@@ -173,6 +173,16 @@ Dernière mise à jour : 28.11.2026 (vitrine ordinateur et tablette ; v13 pour l
 - **Les pistes immersives** sont dans « pistes-immersives ». **La liste d'animations** et ce qui reste à faire sont dans « animations-transitions ». **L'analyse de densité** et ce qui reste à ranger sont dans « densite-interface ».
 - **Clé du fond de carte :** CARTO, dans `site/js/config.js`. **À faire une fois :** la limiter au domaine `mustaphajefferson.github.io`.
 - **Fichiers du site :** `config.js` (clés, réglages, liste des affiches vivantes), `data.js` (compte démo, catalogue, carnets, personnes, semis de la carte), `noyau.js` (**composants, dont `repli()`, `boutonChoix()` et `ouvrirFeuille()`**), `effets.js` (inclinaison, étoiles, FLIP, page qui se tourne, pluie d'étoiles, chargement des affiches), `carte.js`, `mur.js`, `camera.js` (contours, redressement, reconnaissance des affiches vivantes), `ecrans.js`, `app.js`.
+
+## 8. Le plugin Figma (maquettes)
+
+- **v5, 20.11.2026.** Il pose **64 frames de 402 × 874** : les 58 écrans du site, plus 6 états qu'on montre à la soutenance (tiroir ouvert, feuille des carnets, les deux temps du passage de relais).
+- **Le site est la référence, le plugin le suit.** La v4 était restée à 52 frames et à l'ancienne charte (boutons noirs, trois onglets, pas de replis). Avant de régénérer une maquette, vérifier l'écart entre `SCREENS` dans `figma-plugin/src/03-ecrans.js` et les appels à `ecran(...)` dans `site/js/ecrans.js`.
+- **Fichiers :** `src/01-base.js` (tokens, styles, grille, icônes, scraps, déchirures) · `src/02-composants.js` (en-têtes, boutons, puces, tampon, scotch, logo, fonds, **et les quatre mécaniques de rangement**) · `src/03-ecrans.js` (écrans de la v4 mis à jour, **table `SCREENS`**) · `src/03b-ecrans-v13.js` (écrans ajoutés depuis la v4) · `src/04-design-system.js` (sections 09 et 10) · `src/05-lancement.js` (liaison aux variables et styles, puis génération).
+- **Après toute modification : `python3 figma-plugin/build.py`.** Le script assemble `code.js` et **n'embarque que les affiches réellement posées** (15 sur 35) : les 35 pèsent 7 Mo en base64 et le plugin met une éternité à se charger. Si on pose une nouvelle affiche dans un écran, relancer le script suffit.
+- **L'affiche vivante de l'écran 19.3 vient de son propre SVG d'impression**, embarqué par `build.py` : du vecteur, calques nommés (`a-fond`, `a-reperes`, `m0`…).
+- **Vérification sans Figma :** `node --check figma-plugin/code.js`, puis exécuter `code.js` contre une fausse API Figma pour lister les frames et attraper les tokens inconnus, les icônes inexistantes et les calques au nom par défaut. C'est le seul moyen de contrôler une maquette sans ouvrir le fichier.
+- **Le plugin ne supprime jamais rien** : il crée à droite de l'existant et réutilise les composants de fond (`Fond / Grille`, `Fond / Scrapbook — …`) s'ils sont déjà là.
 
 ## 9. La vitrine (ordinateur et tablette)
 
