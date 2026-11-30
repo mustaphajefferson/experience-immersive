@@ -2,7 +2,7 @@
 
 *À lire au début de chaque nouvelle conversation. C'est la source de vérité du projet : si une décision change, on met cette fiche à jour.*
 
-Dernière mise à jour : 30.11.2026 (vitrine v2.1 en 3D, v1 gardée · app en v13 · plugin Figma en v5)
+Dernière mise à jour : 30.11.2026 (vitrine v2.2 en 3D, v1 gardée · app en v13 · plugin Figma en v5)
 
 ---
 
