@@ -2,7 +2,7 @@
 
 *À lire au début de chaque nouvelle conversation. C'est la source de vérité du projet : si une décision change, on met cette fiche à jour.*
 
-Dernière mise à jour : 28.11.2026 (vitrine ordinateur et tablette · app en v13 · plugin Figma en v5)
+Dernière mise à jour : 30.11.2026 (vitrine v2 : capture, rareté en piles, scrapbook agrandir/dessiner · app en v13 · plugin Figma en v5)
 
 ---
 
@@ -191,15 +191,15 @@ Les quatre existent aussi comme composants du plugin Figma, sous les mêmes noms
 - **Deux expériences derrière la même adresse.** Téléphone : l'app. Ordinateur et tablette (iPad compris) : la vitrine, `site/vitrine/`, comme le site d'une app qui existerait vraiment. Le choix se fait sur la **taille de l'écran** (le plus petit côté sous 600 px = téléphone), pas de la fenêtre : un iPhone tourné reste sur l'app. `?app` force l'app pour la session ; l'app ajoutée à l'écran d'accueil reste toujours l'app.
 - **Ce n'est pas une maquette de téléphone :** une expérience au défilement qui explique le concept en le faisant essayer. Dix temps :
   1. **Ouverture** — les 35 affiches se chargent (compteur rouge), puis la page se **déchire** en deux.
-  2. **Le mur** — « Ta ville en morceaux. », quinze affiches scotchées qu'on peut **attraper et lancer** ; elles suivent la souris en profondeur et se dispersent au défilement.
+  2. **Le mur** — « Ta ville en morceaux. » posé sur **deux bandes de papier blanc** (lisible même quand une affiche passe derrière), quinze affiches scotchées qu'on peut **attraper et lancer** ; elles suivent la souris en profondeur et se dispersent au défilement.
   3. **Le constat** — le texte s'allume mot à mot, deux bandes d'affiches glissent en sens contraire.
-  4. **Capturer** (épinglé) — le viseur se verrouille sur *Mal de Ojo*, le tour se trace, flash, le numéro défile jusqu'à **N° 004 · Mythique**, le papier **se décolle du mur** (trace de colle) et part, tamponné.
-  5. **La rareté** — piste horizontale de 14 scraps du N° 002 au N° 112, paliers mythique / rare / peu vue / commune ; chaque carte **se creuse** sous la souris, reflet holo sur les holos.
-  6. **Le scrapbook jouable** — déplacer et lancer, **scotcher** (5 scotchs), **déchirer au geste** (le morceau tombe), **10 fonds** qui s'ouvrent en cercle depuis le clic, ranger / éparpiller, tout recoller.
-  7. **Les collections** — les 12, avec compteur ; Concerts à 7/8 : « Capturer le dernier » remplit la case, puis le **pack** s'ouvre en **tirant la languette**, et le scrap exclusif sort sous une pluie d'étoiles.
+  4. **Capturer** (épinglé) — la scène s'ouvre en douceur avant l'épinglage ; *Mal de Ojo* est **de biais** sur un mur clair à points ; le **cadre de détection** part large, tremble, puis se pose sur les **quatre vrais coins** de l'affiche (lus à l'écran à chaque image), crochets, flash, **N° 004 · Mythique** ; le papier **se décolle** (trace de colle) et se pose devant soi comme une carte, tamponné, sans sortir du cadre. Seule l'étape en cours se déplie à gauche : le texte tient toujours dans l'écran.
+  5. **La rareté** (épinglé) — un **paquet** au centre se **trie en quatre piles** (mythique / rare / peu vue / commune), du N° 002 au N° 112 ; le grand numéro à gauche suit la dernière carte posée ; au survol, la carte sort de sa pile et **se creuse**, holo sur les holos. La taille des cartes se calcule pour que la plus haute pile tienne dans l'écran.
+  6. **Le scrapbook jouable** — déplacer et lancer, **agrandir par le coin rouge**, **scotcher** (5 scotchs), **déchirer au geste** (le morceau tombe), **dessiner** à main levée (4 couleurs, effacer), **10 fonds** qui s'ouvrent en cercle depuis le clic, ranger / éparpiller, tout recoller.
+  7. **Les collections** — les 12, avec compteur ; Concerts à 7/8 : « Capturer le dernier » remplit la case, puis le **pack** s'ouvre en **tirant la languette**, et le scrap exclusif sort sous une pluie d'étoiles, puis **suit la souris** (inclinaison, holo, reflet). On sort à tout moment : croix, clic à côté, Échap.
   8. **Sortir** (épinglé) — la carte de Belleville se dessine, les repères tombent, le chemin à pied se trace.
-  9. **Affiches vivantes** — *Colle fraîche* et *Terrain vague*, **les mêmes fichiers et le même CSS que l'app** (copié au build), la souris remplace l'inclinaison, un clic les secoue.
-  10. **Sans pression** puis **Télécharger** — les engagements, trois tampons, un bandeau qui accélère avec le défilement ; le logo s'assemble lettre par lettre, bouton « Télécharger sur iPhone » (pas le badge Apple, qui est une marque) et **QR code** qui ouvre l'app sur le téléphone.
+  9. **Affiches vivantes** — *Colle fraîche* et *Terrain vague*, **les mêmes fichiers et le même CSS que l'app** (copié au build, préchargés), la souris remplace l'inclinaison, un clic les secoue ; l'arrivée ne se rejoue pas après une secousse.
+  10. **Sans pression** puis **Télécharger** — les engagements, un bandeau qui accélère avec le défilement ; le logo s'assemble lettre par lettre, bouton « Télécharger sur iPhone » (pas le badge Apple, qui est une marque) et **QR code** qui ouvre l'app sur le téléphone.
 - **Outils :** GSAP 3.15 (ScrollTrigger, Draggable, Inertia, SplitText, Flip, DrawSVG, ScrambleText, CustomEase — tous gratuits depuis 2025) et Lenis pour le défilement doux, **dans `site/vendor/`** : rien ne dépend d'un CDN le jour de la soutenance (sauf la police Inter).
 - **Fichiers :** `vitrine/index.html`, `vitrine/vitrine.css`, `vitrine/vitrine.js`, `vitrine/qr.svg`. `vitrine/vivantes.css` est **généré** par `site/tools/build.py` à partir de `css/app.css` (bloc des affiches vivantes) : on ne le modifie pas à la main.
 - **Si on change l'adresse du site**, régénérer le QR : `python3 -c "import qrcode, qrcode.image.svg; qrcode.make('URL', image_factory=qrcode.image.svg.SvgPathImage, box_size=10, border=1).save('site/vitrine/qr.svg')"`.

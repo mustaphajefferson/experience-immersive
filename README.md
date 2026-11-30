@@ -40,7 +40,7 @@ Déployé sur GitHub Pages par `.github/workflows/pages.yml` à chaque push sur 
 
 ## Vitrine (ordinateur et tablette)
 
-Sur ordinateur et iPad, la même adresse ouvre `site/vitrine/` : le site de l'app, comme si elle existait, qui explique le concept au défilement et le fait essayer (affiches à attraper, capture épinglée, scrapbook jouable, collections et pack, carte, affiches vivantes). Sur téléphone, c'est l'app. `?app` force l'app.
+Sur ordinateur et iPad, la même adresse ouvre `site/vitrine/` : le site de l'app, comme si elle existait, qui explique le concept au défilement et le fait essayer (affiches à attraper, capture épinglée, rareté en piles, scrapbook jouable avec agrandir et dessiner, collections et pack, carte, affiches vivantes). Sur téléphone, c'est l'app. `?app` force l'app.
 
 GSAP et Lenis sont dans `site/vendor/`. `site/vitrine/vivantes.css` est généré par `site/tools/build.py`.
 

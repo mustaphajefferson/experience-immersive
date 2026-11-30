@@ -225,6 +225,7 @@ function heroConstruire() {
   const split = new SplitText("#hero-titre .ligne", { type: "chars", charsClass: "lettre" });
   gsap.set(split.chars, { yPercent: 115, rotation: 6 });
   gsap.set("#hero-titre .carre", { scale: 0 });
+  gsap.set("#hero-titre .ligne", { clipPath: "inset(0% 100% 0% 0%)" });
   gsap.set([".hero-sur", ".hero-texte", ".hero-bas"], { opacity: 0, y: 20 });
 
   // parallaxe à la souris : les scraps du fond bougent moins que ceux du devant
@@ -267,7 +268,8 @@ function heroEntree() {
   const tl = gsap.timeline({ onComplete: () => { heroPrete = true; scraps.forEach((s) => Draggable.get(s).enable()); if (lenis) lenis.start(); } });
   tl.to(scraps, { y: 0, duration: 1.15, ease: "claque", stagger: { each: 0.045, from: "random" } }, 0)
     .to(".h-scrap .scotch", { scaleX: 1, duration: 0.35, ease: "back.out(2)", stagger: { each: 0.03, from: "random" } }, 0.7)
-    .to(SPLIT_HERO.chars, { yPercent: 0, rotation: 0, duration: 1.1, ease: "expo.out", stagger: 0.028 }, 0.25)
+    .to("#hero-titre .ligne", { clipPath: "inset(0% 0% 0% 0%)", duration: 0.8, ease: "expo.inOut", stagger: 0.12, clearProps: "clipPath" }, 0.1)
+    .to(SPLIT_HERO.chars, { yPercent: 0, rotation: 0, duration: 1.1, ease: "expo.out", stagger: 0.028 }, 0.45)
     .to("#hero-titre .carre", { scale: 1, duration: 0.6, ease: "back.out(3)" }, 0.95)
     .to([".hero-sur", ".hero-texte", ".hero-bas"], { opacity: 1, y: 0, duration: 0.8, ease: "expo.out", stagger: 0.08 }, 0.8);
 }
@@ -290,98 +292,197 @@ function manifeste() {
 
 /* ═════════════════════════════════════════════════════════════════
    03 — LA CAPTURE (épinglée) : repérer, cadrer, capturer, emporter
+   Le cadre de détection suit les vrais coins de l'affiche (lus à l'écran à
+   chaque image), comme le scan de l'app : il cherche, tremble, puis se pose.
    ═════════════════════════════════════════════════════════════════ */
 function capture() {
-  const coins = $$("#viseur i");
+  const scene = $("#capture-scene"), aff = $("#capture-affiche"), svg = $("#capture-detect");
+  const zone = $(".detect-zone", svg), crochets = $(".detect-coins", svg), statut = $("#capture-statut");
+  const coinsDom = $$(".coin", aff);
   const etapes = $$(".etape");
-  const marquer = (n) => etapes.forEach((e, i) => e.classList.toggle("active", i === n));
+  let etapeCourante = -1;
+  const marquer = (n) => { if (n === etapeCourante) return; etapeCourante = n; etapes.forEach((e, i) => e.classList.toggle("active", i === n)); };
   marquer(0);
-  gsap.set(["#capture-affiche", "#viseur", "#mur-trace"], { xPercent: -50, yPercent: -50 });
-  gsap.set("#capture-resultat", { xPercent: -50 });
-  const mesurer = () => {
-    const a = $("#capture-affiche"), w = a.offsetWidth, h = a.offsetHeight;
-    gsap.set("#viseur", { width: w * 1.08, height: h * 1.06 });
-    gsap.set("#mur-trace", { width: w, height: h });
-  };
-  mesurer();
-  addEventListener("resize", mesurer);
-  gsap.set("#viseur", { opacity: 0 });
-  gsap.set(coins, { x: (i) => (i % 2 ? 70 : -70), y: (i) => (i < 2 ? -70 : 70), opacity: 0 });
-  gsap.set(".viseur-tour rect", { drawSVG: "0%" });
-  gsap.set("#capture-tampon", { scale: 2, rotation: -24, opacity: 0 });
-  gsap.set("#capture-resultat", { opacity: 0, y: 24 });
 
+  // l'affiche est un peu de biais sur le mur : un vrai quadrilatère à trouver
+  const BIAIS = { rotation: -3, rotationY: 14, rotationX: 5, transformPerspective: 1100 };
+  gsap.set([aff, "#mur-trace"], { xPercent: -50, yPercent: -50, ...BIAIS });
+  gsap.set("#capture-resultat, #capture-statut", { xPercent: -50 });
+  const mesurer = () => { gsap.set("#mur-trace", { height: aff.offsetHeight }); };
+  mesurer();
+
+  // ── le cadre de détection
+  const det = { v: 0, d: 0, lock: 0 };
+  const lache = [[-0.34, -0.22], [0.3, -0.3], [0.38, 0.24], [-0.26, 0.3]]; // départ, en fraction de l'affiche
+  let texte = "";
+  const dire = (t) => { if (t !== texte) { texte = t; statut.textContent = t; } };
+  const tailler = () => svg.setAttribute("viewBox", `0 0 ${scene.clientWidth} ${scene.clientHeight}`);
+  const dessiner = () => {
+    svg.style.opacity = det.v;
+    if (det.v <= 0.001) return;
+    const r = scene.getBoundingClientRect();
+    const E = coinsDom.map((c) => { const b = c.getBoundingClientRect(); return [b.left - r.left, b.top - r.top]; });
+    const w = Math.hypot(E[1][0] - E[0][0], E[1][1] - E[0][1]), h = Math.hypot(E[3][0] - E[0][0], E[3][1] - E[0][1]);
+    const k = 1 - Math.pow(1 - det.d, 3), tremble = (1 - det.d) * 0.06;
+    const P = E.map(([x, y], i) => [
+      x + lache[i][0] * w * (1 - k) + Math.sin(det.d * 47 + i * 2.1) * w * tremble,
+      y + lache[i][1] * h * (1 - k) + Math.cos(det.d * 39 + i * 1.3) * h * tremble,
+    ]);
+    zone.setAttribute("points", P.map((p) => p.map((n) => n.toFixed(1)).join(",")).join(" "));
+    zone.style.fill = `rgba(255,0,0,${(0.07 + det.lock * 0.16).toFixed(3)})`;
+    // les quatre crochets se posent sur les coins une fois verrouillé
+    const L = 0.2 * det.lock;
+    crochets.setAttribute("d", det.lock < 0.01 ? "" : P.map((p, i) => {
+      const a = P[(i + 3) % 4], b = P[(i + 1) % 4];
+      return `M${p[0] + (a[0] - p[0]) * L} ${p[1] + (a[1] - p[1]) * L}L${p[0]} ${p[1]}L${p[0] + (b[0] - p[0]) * L} ${p[1] + (b[1] - p[1]) * L}`;
+    }).join(""));
+    dire(det.lock > 0.6 ? "Bords trouvés · ne bouge plus" : det.d > 0.55 ? "Presque…" : "Recherche des bords…");
+  };
+  tailler();
+  ScrollTrigger.addEventListener("refresh", () => { mesurer(); tailler(); dessiner(); });
+
+  gsap.set("#capture-tampon", { scale: 2.2, rotation: -28, opacity: 0 });
+  gsap.set("#capture-resultat", { opacity: 0, y: 24 });
+  gsap.set(statut, { opacity: 0, y: -8 });
+
+  // ── avant l'épinglage : la scène s'ouvre en douceur, pas de coupure nette
+  gsap.timeline({ scrollTrigger: { trigger: ".s-capture", start: "top 95%", end: "top top", scrub: 0.6 } })
+    .fromTo(".capture-scene", { clipPath: "inset(14% 10% 14% 10%)" }, { clipPath: "inset(0% 0% 0% 0%)", ease: "power2.out" }, 0)
+    .from(".capture-texte > *", { y: 70, opacity: 0, stagger: 0.12, ease: "power2.out" }, 0.15);
+
+  // ── la capture, au défilement
   const tl = gsap.timeline({
     defaults: { ease: "none" },
     scrollTrigger: {
-      trigger: ".s-capture", start: "top top", end: "+=320%", pin: true, scrub: 0.8, anticipatePin: 1,
-      onUpdate: (st) => marquer(st.progress < 0.22 ? 0 : st.progress < 0.5 ? 1 : st.progress < 0.7 ? 2 : 3),
+      trigger: ".s-capture", start: "top top", end: "+=380%", pin: true, scrub: 0.7, anticipatePin: 1,
+      onUpdate: (st) => marquer(st.progress < 0.14 ? 0 : st.progress < 0.42 ? 1 : st.progress < 0.54 ? 2 : 3),
     },
+    onUpdate: dessiner,
   });
-  tl.fromTo(".capture-mur", { scale: 1.35 }, { scale: 1, duration: 1.2, ease: "power2.out" })
-    .fromTo(".mur-voisine", { opacity: 0.95 }, { opacity: 0.45, duration: 1 }, 0.4)
-    .to("#viseur", { opacity: 1, duration: 0.1 }, 1.1)
-    .to(coins, { x: 0, y: 0, opacity: 1, duration: 0.7, ease: "power3.out", stagger: 0.05 }, 1.15)
-    .fromTo("#viseur", { scale: 1.12 }, { scale: 1, duration: 0.25, ease: "back.out(3)" }, 1.85)
-    .to(".viseur-tour rect", { drawSVG: "100%", duration: 0.9 }, 2.05)
-    .to("#capture-flash", { opacity: 1, duration: 0.08 }, 2.95)
-    .to("#capture-flash", { opacity: 0, duration: 0.45, ease: "power2.out" }, 3.03)
-    .to("#capture-affiche .reflet", { opacity: 1, duration: 0.2 }, 2.95)
-    .to("#capture-affiche .reflet", { opacity: 0, duration: 0.4 }, 3.2)
-    .to("#capture-resultat", { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" }, 3.05)
-    .fromTo("#capture-num", { scrambleText: { text: "Scrap N° ???", chars: "0123456789" } }, { scrambleText: { text: "Scrap N° 004", chars: "0123456789", speed: 0.4 }, duration: 0.6 }, 3.1)
-    .to("#viseur", { opacity: 0, scale: 1.08, duration: 0.3 }, 3.7)
+  tl.fromTo(".capture-mur", { scale: 1.3 }, { scale: 1, duration: 1, ease: "power2.out", immediateRender: false }, 0)
+    .to(statut, { opacity: 1, y: 0, duration: 0.2 }, 0.85)
+    .to(det, { v: 1, duration: 0.15 }, 0.9)
+    .to(det, { d: 1, duration: 1.3 }, 0.9)
+    .to(det, { lock: 1, duration: 0.3, ease: "back.out(2)" }, 2.2)
+    .to("#capture-flash", { opacity: 1, duration: 0.06 }, 2.6)
+    .to("#capture-flash", { opacity: 0, duration: 0.4, ease: "power2.out" }, 2.66)
+    .to("#capture-affiche .reflet", { opacity: 1, duration: 0.15 }, 2.6)
+    .to("#capture-affiche .reflet", { opacity: 0, duration: 0.4 }, 2.8)
+    .add(() => dire("Capturé"), 2.62)
+    .to("#capture-resultat", { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, 2.7)
+    .fromTo("#capture-num", { scrambleText: { text: "Scrap N° ???", chars: "0123456789" } }, { scrambleText: { text: "Scrap N° 004", chars: "0123456789", speed: 0.4 }, duration: 0.5, immediateRender: false }, 2.72)
+    .to(det, { v: 0, duration: 0.25 }, 3.05)
+    .to(statut, { opacity: 0, y: -8, duration: 0.2 }, 3.05)
     // le papier se décolle du mur…
-    .to("#capture-affiche", { rotationX: 34, rotationZ: -3, z: 160, y: "-=14", transformOrigin: "50% 0%", filter: "drop-shadow(0 40px 40px rgba(0,0,0,.35))", duration: 0.8, ease: "power2.inOut" }, 3.75)
-    .to("#mur-trace", { opacity: 1, duration: 0.4 }, 3.9)
-    // … et file vers la collection, tamponné
-    .to("#capture-affiche", { xPercent: -10, yPercent: -78, rotationX: 0, rotationZ: 7, scale: 0.56, z: 0, duration: 1.1, ease: "power3.inOut" }, 4.5)
-    .to("#capture-resultat", { y: -10, duration: 0.6 }, 4.6)
-    .to("#capture-tampon", { opacity: 1, scale: 1, rotation: -6, duration: 0.35, ease: "claque" }, 5.45)
-    .to(".capture-scene", { x: "+=6", duration: 0.05, repeat: 3, yoyo: true }, 5.6)
-    .to({}, { duration: 0.6 });
+    .to(aff, { rotationX: 26, rotationY: 4, rotation: -2, z: 50, y: "-=8", transformOrigin: "50% 0%", boxShadow: "0 50px 60px -20px rgba(0,0,0,.45)", duration: 0.7, ease: "power2.inOut" }, 3.3)
+    .to("#mur-trace", { opacity: 1, duration: 0.4 }, 3.45)
+    .to("#capture-voile", { opacity: 1, duration: 0.6 }, 3.5)
+    // … et se pose devant toi, comme une carte : il est à toi
+    .to(aff, { rotationX: 0, rotationY: 0, rotation: 4, z: 0, scale: 0.92, yPercent: -56, boxShadow: "0 30px 50px -18px rgba(0,0,0,.4)", transformOrigin: "50% 50%", duration: 0.9, ease: "power3.inOut" }, 4.0)
+    .to("#mur-trace", { opacity: 0.6, duration: 0.5 }, 4.2)
+    .to("#capture-tampon", { opacity: 1, scale: 1, rotation: -8, duration: 0.3, ease: "claque" }, 4.95)
+    .to(".capture-scene", { x: "+=5", duration: 0.04, repeat: 3, yoyo: true }, 5.12)
+    .to({}, { duration: 1.1 });
 }
 
 /* ═════════════════════════════════════════════════════════════════
-   04 — LA RARETÉ (piste horizontale, cartes qui se creusent)
+   04 — LA RARETÉ : le paquet se trie en quatre piles, du plus rare au plus vu
    ═════════════════════════════════════════════════════════════════ */
+const PALIERS = [
+  { id: "mythique", nom: "Mythique", plage: "N° 1 à 5", test: (n) => n <= 5 },
+  { id: "rare", nom: "Rare", plage: "N° 6 à 20", test: (n) => n > 5 && n <= 20 },
+  { id: "peu", nom: "Peu vue", plage: "N° 21 à 60", test: (n) => n > 20 && n <= 60 },
+  { id: "commune", nom: "Commune", plage: "N° 61 et +", test: (n) => n > 60 },
+];
 function rarete() {
   const ordre = ["skeleton", "alta", "maldeojo", "colectivo", "rose", "ozkan", "seb", "viudas", "flea", "fiasco", "white", "sonda", "presence", "scrt"];
-  const piste = $("#rarete-piste");
-  piste.innerHTML = ordre.map((k) => {
-    const [titre, lieu, n, holo] = SCRAPS[k], p = palier(n);
-    return `<div class="r-carte${holo ? " holo" : ""}" data-curseur="${holo ? "Holo · bouge" : p}">
-      <div class="r-num${n <= 5 ? " mythique" : ""}" data-n="${n}">${pad3(n)}</div>
-      <div class="r-objet"><div class="r-profond"></div><img src="${IMG(k)}" alt="${titre}" style="aspect-ratio:${RATIO[k]}"><i class="r-holo"></i></div>
-      <div class="r-legende"><div><strong>${titre}</strong><span>${lieu}</span></div></div>
-      <span class="etiquette${n <= 5 ? " etiquette--num" : ""} r-palier">${p}${holo ? " · holo" : ""}</span>
-    </div>`;
-  }).join("");
-  const distance = () => piste.scrollWidth - innerWidth;
-  const tween = gsap.to(piste, {
-    x: () => -distance(), ease: "none",
-    scrollTrigger: { trigger: ".s-rarete", start: "top top", end: () => "+=" + distance(), pin: true, scrub: 0.6, invalidateOnRefresh: true, anticipatePin: 1 },
+  const piles = $("#rarete-piles");
+  const groupes = PALIERS.map((p) => ordre.filter((k) => p.test(SCRAPS[k][2])).sort((a, b) => SCRAPS[a][2] - SCRAPS[b][2]));
+  const carteHtml = (k, i) => {
+    const [titre, , n, holo] = SCRAPS[k];
+    return `<div class="r-carte${holo ? " holo" : ""}${n <= 5 ? " mythique" : ""}" data-k="${k}" data-i="${i}" data-curseur="${holo ? "Holo · bouge" : palier(n)}">
+      <div class="r-objet"><img src="${IMG(k)}" alt="${titre}" style="aspect-ratio:${RATIO[k]}"><span class="r-tag">N° ${pad3(n)}</span><i class="r-holo"></i></div></div>`;
+  };
+  piles.innerHTML = PALIERS.map((p, j) => `<div class="r-pile ${p.id}"><div class="r-pile-tete"><strong>${p.nom}</strong><span class="meta">${p.plage}</span></div>
+    <div class="r-pile-corps">${groupes[j].map(carteHtml).join("")}</div></div>`).join("");
+
+  // taille des cartes : la plus haute pile doit tenir dans l'écran, sans rien couper
+  const hauteurPile = (g, w, pas) => g.reduce((m, k, i) => Math.max(m, i * pas + w / RATIO[k]), 0);
+  const disposer = () => {
+    const corps = $(".r-pile-corps", piles);
+    if (!corps) return;
+    const hDispo = corps.clientHeight - 12, wCol = corps.clientWidth;
+    // largeur : la colonne, ou moins si la plus haute pile ne tient pas en hauteur
+    let w = Math.min(wCol - 6, hDispo / Math.max(...groupes.map((g) => hauteurPile(g, 1, 0.34))));
+    w = Math.max(70, w);
+    // pas vertical : on écarte les cartes autant que la hauteur le permet
+    let pas = w * 0.7;
+    while (pas > w * 0.22 && Math.max(...groupes.map((g) => hauteurPile(g, w, pas))) > hDispo) pas *= 0.95;
+    piles.style.setProperty("--rw", w + "px");
+    $$(".r-carte", piles).forEach((c) => { c.style.top = +c.dataset.i * pas + "px"; });
+  };
+  disposer();
+  ScrollTrigger.addEventListener("refreshInit", disposer);
+
+  // la lecture à gauche : le numéro, le palier, l'affiche
+  const lecN = $("#rarete-n"), lecP = $("#rarete-palier"), lecT = $("#rarete-titre"), lecR = $("#rarete-rang");
+  let montre = null;
+  const montrer = (k) => {
+    if (!k || k === montre) return;
+    montre = k;
+    const [titre, lieu, n] = SCRAPS[k], p = palier(n);
+    gsap.to(lecN, { scrambleText: { text: pad3(n), chars: "0123456789", speed: 0.6 }, duration: 0.45, overwrite: true });
+    lecN.classList.toggle("mythique", n <= 5);
+    lecP.textContent = p; lecP.classList.toggle("etiquette--num", n <= 5);
+    lecT.textContent = titre;
+    lecR.textContent = `${n}e à l'avoir capturée · ${lieu}`;
+  };
+
+  // le tri : les cartes partent du paquet, au centre, et rejoignent leur pile
+  const cartes = $$(".r-carte", piles).sort((a, b) => SCRAPS[a.dataset.k][2] - SCRAPS[b.dataset.k][2]);
+  const versPaquet = (c) => {
+    const pr = piles.getBoundingClientRect(), cr = c.getBoundingClientRect();
+    const cx = cr.left + cr.width / 2 - gsap.getProperty(c, "x"), cy = cr.top + cr.height / 2 - gsap.getProperty(c, "y");
+    return [pr.left + pr.width / 2 - cx, pr.top + pr.height * 0.52 - cy];
+  };
+  const pente = cartes.map(() => hasard(-2.5, 2.5)), desordre = cartes.map(() => hasard(-14, 14));
+  const PAS = 0.24;
+  let survol = false;
+  const tl = gsap.timeline({
+    scrollTrigger: { trigger: ".s-rarete", start: "top top", end: "+=170%", pin: true, scrub: 0.6, invalidateOnRefresh: true, anticipatePin: 1 },
+    onUpdate() {
+      if (survol) return;
+      const t = this.time(), idx = clamp(Math.floor((t - 0.1) / PAS), 0, cartes.length - 1);
+      montrer(cartes[idx].dataset.k);
+    },
   });
-  // les numéros défilent avant de se poser, carte par carte
-  $$(".r-num", piste).forEach((el) => {
-    ScrollTrigger.create({
-      trigger: el, containerAnimation: tween, start: "left 92%", once: true,
-      onEnter: () => gsap.fromTo(el, { scrambleText: { text: "000", chars: "0123456789" } }, { scrambleText: { text: pad3(+el.dataset.n), chars: "0123456789", speed: 0.5 }, duration: 0.9 }),
-    });
-    gsap.from(el.parentElement, { y: 90, rotation: 3, opacity: 0, ease: "power3.out", scrollTrigger: { trigger: el.parentElement, containerAnimation: tween, start: "left 100%", end: "left 70%", scrub: true } });
+  cartes.forEach((c, i) => {
+    tl.fromTo(c, { x: () => versPaquet(c)[0], y: () => versPaquet(c)[1], rotation: desordre[i], scale: 0.92, zIndex: 300 - i },
+      { x: 0, y: 0, rotation: pente[i], scale: 1, zIndex: 100 + i, duration: 0.55, ease: "power3.out" }, i * PAS);
   });
-  // la carte se creuse sous la souris
-  $$(".r-carte", piste).forEach((c) => {
+  tl.to({}, { duration: 0.6 });
+  montrer(cartes[0].dataset.k);
+
+  // survol : la carte sort de sa pile et se creuse sous la souris
+  cartes.forEach((c) => {
     const o = $(".r-objet", c), img = $("img", o), holo = $(".r-holo", o);
     const rx = gsap.quickTo(o, "rotationX", { duration: 0.5, ease: "power3" }), ry = gsap.quickTo(o, "rotationY", { duration: 0.5, ease: "power3" });
     const ix = gsap.quickTo(img, "x", { duration: 0.6, ease: "power3" }), iy = gsap.quickTo(img, "y", { duration: 0.6, ease: "power3" });
+    c.addEventListener("pointerenter", () => {
+      survol = true; c.classList.add("survol"); montrer(c.dataset.k);
+      gsap.to(o, { y: -18, scale: 1.07, duration: 0.4, ease: "back.out(2)", overwrite: "auto" });
+    });
     c.addEventListener("pointermove", (e) => {
       const r = o.getBoundingClientRect(), nx = (e.clientX - r.left) / r.width - 0.5, ny = (e.clientY - r.top) / r.height - 0.5;
-      ry(nx * 22); rx(-ny * 22); ix(-nx * 10); iy(-ny * 10);
+      ry(nx * 22); rx(-ny * 22); ix(-nx * 8); iy(-ny * 8);
       holo.style.setProperty("--hx", `${(nx + 0.5) * 100}%`); holo.style.setProperty("--hy", `${(ny + 0.5) * 100}%`);
       holo.style.setProperty("--ha", `${110 + nx * 60}deg`);
     });
-    c.addEventListener("pointerleave", () => { rx(0); ry(0); ix(0); iy(0); });
+    c.addEventListener("pointerleave", () => {
+      survol = false; c.classList.remove("survol");
+      rx(0); ry(0); ix(0); iy(0);
+      gsap.to(o, { y: 0, scale: 1, duration: 0.5, ease: "power3.out", overwrite: "auto" });
+    });
   });
 }
 
@@ -410,7 +511,7 @@ function scrapbook() {
   let items = PLANCHE_DEPART.map(([k, x, y, w, r, sc]) => ({ k, x, y, w, r, sc: sc.map((s) => s.slice()), dechire: null }));
   const dim = () => ({ W: planche.clientWidth, H: planche.clientHeight });
 
-  zone.innerHTML = items.map((it, i) => `<div class="p-scrap" data-i="${i}"><div class="feuille"><img src="${IMG(it.k)}" alt="" draggable="false"></div></div>`).join("");
+  zone.innerHTML = items.map((it, i) => `<div class="p-scrap" data-i="${i}"><div class="feuille"><img src="${IMG(it.k)}" alt="" draggable="false"></div><span class="p-poignee" data-curseur="Agrandir"></span></div>`).join("");
   const els = $$(".p-scrap", zone);
   const scotchsHtml = (it) => it.sc.map(([c, t]) => `<i class="scotch ${t} ${c}"></i>`).join("");
   const poser = (anime) => {
@@ -438,7 +539,7 @@ function scrapbook() {
 
   let z = 10;
   const drags = els.map((el, i) => Draggable.create(el, {
-    type: "x,y", inertia: true, throwResistance: 2600, bounds: planche, edgeResistance: 0.75, zIndexBoost: false,
+    type: "x,y", inertia: true, throwResistance: 2600, bounds: planche, edgeResistance: 0.75, zIndexBoost: false, trigger: $(".feuille", el),
     onPress() { el.style.zIndex = ++z; el.classList.add("attrape"); gsap.to(el, { scale: 1.05, duration: 0.2 }); },
     onDrag() { gsap.to(el, { rotation: items[i].r + clamp(InertiaPlugin.getVelocity(el, "x") * 0.01, -14, 14), duration: 0.3, overwrite: "auto" }); },
     onRelease() { gsap.to(el, { scale: 1, duration: 0.4, ease: "claque" }); },
@@ -451,18 +552,109 @@ function scrapbook() {
   })[0]);
 
   // les outils
-  const libelles = { deplacer: ["Attrape", "Glisse pour déplacer · lance-les"], scotch: ["Touche un coin", "Touche un coin pour scotcher · touche un scotch pour l'enlever"], dechirer: ["Déchire", "Glisse à travers une affiche pour la déchirer"] };
+  const libelles = {
+    deplacer: ["Attrape", "Glisse pour déplacer · tire le coin rouge pour agrandir"],
+    scotch: ["Touche un coin", "Touche un coin pour scotcher · touche un scotch pour l'enlever"],
+    dechirer: ["Déchire", "Glisse à travers une affiche pour la déchirer"],
+    dessiner: ["Dessine", "Dessine à main levée · choisis ta couleur"],
+  };
   const choisirOutil = (o) => {
     outil = o;
     $$("[data-outil]").forEach((b) => b.classList.toggle("actif", b.dataset.outil === o));
     drags.forEach((d) => (o === "deplacer" ? d.enable() : d.disable()));
     planche.dataset.curseur = libelles[o][0];
+    planche.dataset.outil = o;
+    $("#outils-crayons").classList.toggle("visible", o === "dessiner");
     indice.textContent = libelles[o][1];
     $("#outils-scotchs").classList.toggle("visible", o === "scotch");
     gsap.fromTo(indice, { y: 8, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: "expo.out" });
   };
   $$("[data-outil]").forEach((b) => b.addEventListener("click", () => choisirOutil(b.dataset.outil)));
   choisirOutil("deplacer");
+
+  // agrandir / rétrécir : on tire le coin rouge, l'affiche grandit depuis son centre
+  els.forEach((el, i) => {
+    const poignee = $(".p-poignee", el);
+    poignee.addEventListener("pointerdown", (e) => {
+      if (outil !== "deplacer") return;
+      e.preventDefault(); e.stopPropagation();
+      poignee.setPointerCapture(e.pointerId);
+      const { W, H } = dim(), r = el.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const d0 = Math.hypot(e.clientX - cx, e.clientY - cy) || 1;
+      const w0 = el.offsetWidth, x0 = gsap.getProperty(el, "x"), y0 = gsap.getProperty(el, "y"), ratio = RATIO[items[i].k];
+      el.style.zIndex = ++z; el.classList.add("redim");
+      indice.textContent = "Tire vers l'extérieur pour agrandir";
+      const bouge = (ev) => {
+        const w = clamp((w0 * Math.hypot(ev.clientX - cx, ev.clientY - cy)) / d0, 70, W * 0.45);
+        el.style.width = w + "px";
+        gsap.set(el, { x: x0 - (w - w0) / 2, y: y0 - (w - w0) / ratio / 2 });
+      };
+      const fin = () => {
+        poignee.removeEventListener("pointermove", bouge);
+        poignee.removeEventListener("pointerup", fin);
+        poignee.removeEventListener("pointercancel", fin);
+        el.classList.remove("redim");
+        items[i].w = el.offsetWidth / W; items[i].x = gsap.getProperty(el, "x") / W; items[i].y = gsap.getProperty(el, "y") / H;
+        drags[i].update(true);
+        gsap.fromTo(el, { scale: 1.03 }, { scale: 1, duration: 0.35, ease: "claque" });
+        indice.textContent = libelles.deplacer[1];
+      };
+      poignee.addEventListener("pointermove", bouge);
+      poignee.addEventListener("pointerup", fin);
+      poignee.addEventListener("pointercancel", fin);
+    });
+  });
+
+  // dessiner à main levée, par-dessus les affiches
+  const NS = "http://www.w3.org/2000/svg";
+  const dessin = document.createElementNS(NS, "svg");
+  dessin.classList.add("planche-dessin");
+  dessin.setAttribute("viewBox", "0 0 1000 1000");
+  dessin.setAttribute("preserveAspectRatio", "none");
+  planche.appendChild(dessin);
+  const CRAYONS = [["#FF0000", "Rouge"], ["#111111", "Noir"], ["#FFFFFF", "Blanc"], ["#2747FF", "Bleu"]];
+  let couleur = CRAYONS[0][0];
+  $("#outils-crayons").innerHTML = CRAYONS.map(([c, nom]) => `<button class="crayon${c === couleur ? " actif" : ""}" data-crayon="${c}" data-curseur="${nom}" aria-label="Crayon ${nom}"><i style="background:${c}"></i></button>`).join("")
+    + `<button class="crayon-effacer" data-effacer data-curseur="Effacer">Effacer le dessin</button>`;
+  $$("[data-crayon]").forEach((b) => b.addEventListener("click", () => { couleur = b.dataset.crayon; $$("[data-crayon]").forEach((x) => x.classList.toggle("actif", x === b)); }));
+  const effacerDessin = () => {
+    const traits = $$("path", dessin);
+    if (traits.length) gsap.to(traits, { opacity: 0, duration: 0.3, stagger: 0.02, onComplete: () => traits.forEach((t) => t.remove()) });
+  };
+  $("[data-effacer]").addEventListener("click", effacerDessin);
+  const lisse = (pts) => {
+    if (pts.length < 3) return `M${pts[0][0]} ${pts[0][1]}L${pts[pts.length - 1][0] + 0.1} ${pts[pts.length - 1][1]}`;
+    let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2;
+      d += `Q${pts[i][0].toFixed(1)} ${pts[i][1].toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`;
+    }
+    return d;
+  };
+  let trait = null;
+  const point = (e) => { const r = planche.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 1000, ((e.clientY - r.top) / r.height) * 1000, e.clientX, e.clientY]; };
+  dessin.addEventListener("pointerdown", (e) => {
+    if (outil !== "dessiner") return;
+    e.preventDefault();
+    dessin.setPointerCapture(e.pointerId);
+    const el = document.createElementNS(NS, "path");
+    el.setAttribute("stroke", couleur);
+    el.setAttribute("stroke-width", "5");
+    dessin.appendChild(el);
+    trait = { el, pts: [point(e)] };
+    el.setAttribute("d", lisse(trait.pts));
+  });
+  dessin.addEventListener("pointermove", (e) => {
+    if (!trait) return;
+    const p = point(e), der = trait.pts[trait.pts.length - 1];
+    if (Math.hypot(p[2] - der[2], p[3] - der[3]) < 3) return;
+    trait.pts.push(p);
+    trait.el.setAttribute("d", lisse(trait.pts));
+  });
+  const finTrait = () => { trait = null; };
+  dessin.addEventListener("pointerup", finTrait);
+  dessin.addEventListener("pointercancel", finTrait);
 
   // les fonds : le nouveau papier s'ouvre en cercle depuis le clic
   $("#outils-fonds").innerHTML = FONDS.map(([k, nom]) => `<button class="fond-pastille fond-${k}${k === fond ? " actif" : ""}" data-fond="${k}" data-curseur="${nom}" aria-label="Fond ${nom}"></button>`).join("");
@@ -573,6 +765,7 @@ function scrapbook() {
   $('[data-action="remettre"]').addEventListener("click", () => {
     items.forEach((it, i) => { const d = PLANCHE_DEPART[i]; Object.assign(it, { x: d[1], y: d[2], w: d[3], r: d[4], sc: d[5].map((s) => s.slice()), dechire: null }); peindre(i); });
     range = false; $('[data-action="ranger"]').textContent = "Ranger";
+    effacerDessin();
     poser(true);
     indice.textContent = "Tout est recollé";
   });
@@ -652,20 +845,41 @@ function collections() {
   });
 }
 
+let fermerPack = null;
 function ouvrirPack() {
-  const scene = $("#pack-scene"), lang = $("#pack-languette"), carte = $("#pack-carte");
-  carte.innerHTML = `<img src="${exclusifSvg()}" alt="Scrap exclusif Concerts">`;
+  const scene = $("#pack-scene"), lang = $("#pack-languette"), carte = $("#pack-carte"), pack = $("#pack");
+  $("#pack-carte-int").innerHTML = `<img src="${exclusifSvg()}" alt="Scrap exclusif Concerts">`;
+  carte.classList.remove("revelee");
+  $(".pack-sur").textContent = "Collection complète";
   scene.classList.add("ouvert");
+  scene.setAttribute("aria-hidden", "false");
   if (lenis) lenis.stop();
-  gsap.set([lang, ".pack-pochette", carte, ".pack-corps"], { clearProps: "all" });
+  gsap.set([lang, ".pack-pochette", carte, ".pack-corps", "#pack-aide"], { clearProps: "all" });
   gsap.set("#pack-fermer", { opacity: 0, pointerEvents: "none" });
   gsap.fromTo(".pack-voile", { opacity: 0 }, { opacity: 1, duration: 0.4 });
+  gsap.fromTo("#pack-x", { opacity: 0, rotation: -90 }, { opacity: 1, rotation: 0, duration: 0.5, ease: "back.out(2)", delay: 0.2 });
   gsap.from(".pack-boite > *", { y: 40, opacity: 0, duration: 0.7, ease: "expo.out", stagger: 0.06 });
-  gsap.fromTo("#pack", { rotation: -6, scale: 0.8 }, { rotation: 0, scale: 1, duration: 0.9, ease: "elastic.out(1,.6)" });
-  const largeur = $("#pack").offsetWidth;
+  gsap.fromTo(pack, { rotation: -6, scale: 0.8 }, { rotation: 0, scale: 1, duration: 0.9, ease: "elastic.out(1,.6)" });
+  const largeur = pack.offsetWidth;
+
+  // la carte exclusive suit la souris : elle penche, le holo glisse, la lumière tourne
+  const rx = gsap.quickTo(carte, "rotationX", { duration: 0.6, ease: "power3" });
+  const ry = gsap.quickTo(carte, "rotationY", { duration: 0.6, ease: "power3" });
+  const suivre = (e) => {
+    if (!carte.classList.contains("revelee")) return;
+    const r = carte.getBoundingClientRect();
+    const nx = clamp((e.clientX - (r.left + r.width / 2)) / (innerWidth * 0.35), -1, 1);
+    const ny = clamp((e.clientY - (r.top + r.height / 2)) / (innerHeight * 0.35), -1, 1);
+    ry(nx * 24); rx(-ny * 20);
+    carte.style.setProperty("--hx", `${50 + nx * 50}%`); carte.style.setProperty("--hy", `${50 + ny * 50}%`);
+    carte.style.setProperty("--ha", `${115 + nx * 50}deg`);
+    carte.style.setProperty("--rx", `${50 + nx * 45}%`); carte.style.setProperty("--ry", `${40 + ny * 45}%`);
+  };
+  scene.addEventListener("pointermove", suivre);
+
   const d = Draggable.create(lang, {
     type: "x", bounds: { minX: 0, maxX: largeur * 1.1 }, edgeResistance: 0.9,
-    onDrag() { gsap.set(lang, { rotation: this.x / largeur * 10 }); if (navigator.vibrate && Math.round(this.x) % 40 === 0) navigator.vibrate(6); },
+    onDrag() { gsap.set(lang, { rotation: (this.x / largeur) * 10 }); if (navigator.vibrate && Math.round(this.x) % 40 === 0) navigator.vibrate(6); },
     onRelease() {
       if (this.x > largeur * 0.72) {
         this.disable();
@@ -673,18 +887,26 @@ function ouvrirPack() {
           .to(lang, { x: largeur * 1.6, y: -120, rotation: 40, opacity: 0, duration: 0.5, ease: "power2.in" })
           .to(".pack-corps", { yPercent: 115, opacity: 0, duration: 0.7, ease: "expo.in" }, 0.15)
           .to(carte, { y: -30, scale: 1.06, duration: 0.9, ease: "expo.out" }, 0.55)
-          .add(() => pluieEtoiles($("#pack"), 34, "#111", 320), 0.65)
+          .add(() => { carte.classList.add("revelee"); pluieEtoiles(pack, 34, "#111", 320); }, 0.65)
           .to("#pack-aide", { opacity: 0, duration: 0.2 }, 0.3)
           .to("#pack-fermer", { opacity: 1, pointerEvents: "auto", duration: 0.4 }, 1.1);
-        $(".pack-sur").textContent = "Scrap exclusif · N° 001";
+        $(".pack-sur").textContent = "Scrap exclusif · N° 001 · bouge la souris";
       } else gsap.to(lang, { x: 0, rotation: 0, duration: 0.7, ease: "elastic.out(1,.4)" });
     },
   })[0];
+
+  // on peut toujours sortir : la croix, le bouton, un clic à côté, ou Échap
   const fermer = () => {
-    gsap.to(".pack-scene", { opacity: 0, duration: 0.35, onComplete: () => { scene.classList.remove("ouvert"); gsap.set(".pack-scene", { clearProps: "opacity" }); d.kill(); } });
+    fermerPack = null;
+    scene.removeEventListener("pointermove", suivre);
+    $(".pack-voile").onclick = null;
+    gsap.to(scene, { opacity: 0, duration: 0.35, onComplete: () => { scene.classList.remove("ouvert"); scene.setAttribute("aria-hidden", "true"); gsap.set(scene, { clearProps: "opacity" }); d.kill(); } });
     if (lenis) lenis.start();
   };
+  fermerPack = fermer;
   $("#pack-fermer").onclick = fermer;
+  $("#pack-x").onclick = fermer;
+  $(".pack-voile").onclick = fermer;
 }
 
 /* ═════════════════════════════════════════════════════════════════
@@ -744,36 +966,50 @@ function carte() {
 function vivantes() {
   const scene = $("#vivante-scene");
   const fichiers = ["../assets/affiches/scrap-live.svg", "../assets/affiches/terrain-vague.svg"];
-  const cache = {};
-  let actuelle = 0, vue = false;
+  const cache = fichiers.map((f) => fetch(f).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }));
+  cache.forEach((c) => c.catch(() => {}));
+  let actuelle = 0, vue = false, jeton = 0, finReveil = null;
+  const reveiller = () => {
+    clearTimeout(finReveil);
+    scene.classList.remove("reveil", "posee", "secousse");
+    void scene.offsetWidth;
+    scene.classList.add("reveil");
+    // l'arrivée ne se rejoue pas : une fois finie, l'affiche est « posée »
+    finReveil = setTimeout(() => scene.classList.add("posee"), 700);
+  };
   const poser = (i) => {
-    const charger = cache[i] ? Promise.resolve(cache[i]) : fetch(fichiers[i]).then((r) => r.text()).then((t) => (cache[i] = t));
-    charger.then((t) => {
-      scene.classList.remove("reveil");
+    const mon = ++jeton;
+    return cache[i].then((t) => {
+      if (mon !== jeton) return;
       scene.innerHTML = t;
       const svg = $("svg", scene); if (svg) { svg.removeAttribute("width"); svg.removeAttribute("height"); }
-      if (vue) requestAnimationFrame(() => requestAnimationFrame(() => scene.classList.add("reveil")));
-    }).catch(() => { scene.innerHTML = `<p class="meta" style="color:#9A9A96">Affiche indisponible hors ligne.</p>`; });
+      if (vue) reveiller(); else scene.classList.remove("reveil", "posee");
+    }).catch(() => { if (mon === jeton) scene.innerHTML = `<p class="meta" style="color:#9A9A96">Affiche indisponible hors ligne.</p>`; });
   };
   poser(0);
-  ScrollTrigger.create({ trigger: ".s-vivantes", start: "top 55%", once: true, onEnter: () => { vue = true; scene.classList.add("reveil"); } });
+  ScrollTrigger.create({ trigger: ".s-vivantes", start: "top 55%", once: true, onEnter: () => { vue = true; reveiller(); } });
   $$("#vivantes-choix [data-vivante]").forEach((b) => b.addEventListener("click", () => {
     const i = +b.dataset.vivante; if (i === actuelle) return;
     actuelle = i;
     $$("#vivantes-choix .puce").forEach((x) => x.classList.toggle("active", x === b));
-    gsap.to(scene, { opacity: 0, scale: 0.96, duration: 0.25, onComplete: () => { poser(i); gsap.to(scene, { opacity: 1, scale: 1, duration: 0.4, ease: "expo.out" }); } });
+    gsap.killTweensOf(scene);
+    gsap.to(scene, { opacity: 0, scale: 0.96, duration: 0.22, ease: "power2.in", onComplete: () => {
+      poser(i).then(() => gsap.to(scene, { opacity: 1, scale: 1, duration: 0.4, ease: "expo.out" }));
+    } });
   }));
   // la souris joue le rôle du téléphone qu'on penche
   const racine = document.documentElement;
   const px = { x: 0, y: 0 };
-  $(".s-vivantes").addEventListener("pointermove", (e) => {
-    gsap.to(px, { x: (e.clientX / innerWidth - 0.5) * 2, y: (e.clientY / innerHeight - 0.5) * 2, duration: 0.6, ease: "power3",
-      onUpdate: () => { racine.style.setProperty("--px", px.x.toFixed(3)); racine.style.setProperty("--py", px.y.toFixed(3)); } });
-  });
+  const pxTo = gsap.quickTo(px, "x", { duration: 0.6, ease: "power3", onUpdate: () => racine.style.setProperty("--px", px.x.toFixed(3)) });
+  const pyTo = gsap.quickTo(px, "y", { duration: 0.6, ease: "power3", onUpdate: () => racine.style.setProperty("--py", px.y.toFixed(3)) });
+  $(".s-vivantes").addEventListener("pointermove", (e) => { pxTo((e.clientX / innerWidth - 0.5) * 2); pyTo((e.clientY / innerHeight - 0.5) * 2); });
+  let finSecousse = null;
   scene.addEventListener("click", () => {
+    if (!scene.classList.contains("posee")) return;
+    clearTimeout(finSecousse);
     scene.classList.remove("secousse"); void scene.offsetWidth; scene.classList.add("secousse");
     pluieEtoiles(scene, 18, "#fff", 280);
-    setTimeout(() => scene.classList.remove("secousse"), 900);
+    finSecousse = setTimeout(() => scene.classList.remove("secousse"), 900);
   });
 }
 
@@ -784,11 +1020,6 @@ function principes() {
   $$(".principe").forEach((p) => {
     const s = new SplitText(p, { type: "lines", linesClass: "ligne-int", mask: "lines" });
     gsap.from(s.lines, { yPercent: 110, duration: 1.1, ease: "expo.out", stagger: 0.08, scrollTrigger: { trigger: p, start: "top 88%" } });
-  });
-  gsap.from("#principes-tampons .tampon", {
-    scale: 2.4, opacity: 0, rotation: () => hasard(-40, 40), duration: 0.5, ease: "claque", stagger: 0.18,
-    scrollTrigger: { trigger: "#principes-tampons", start: "top 78%" },
-    onComplete() { gsap.to("#principes-tampons .tampon", { rotation: (i) => [-6, 4, -3][i], duration: 0.3 }); },
   });
   const phrases = ["Sors", "Capture-les", "Colle-les", "Ta ville en morceaux", "Belleville", "Ménilmontant", "Oberkampf", "Jourdain", "Couronnes", "Pyrénées"];
   const piste = $("#defilant");
@@ -819,7 +1050,7 @@ function telecharger() {
   const fermer = () => { modale.classList.remove("ouverte"); modale.setAttribute("aria-hidden", "true"); if (lenis) lenis.start(); };
   $$("[data-telecharger]").forEach((b) => b.addEventListener("click", ouvrir));
   $$("[data-fermer]", modale).forEach((b) => b.addEventListener("click", fermer));
-  addEventListener("keydown", (e) => { if (e.key === "Escape") { fermer(); if ($("#pack-scene").classList.contains("ouvert")) $("#pack-fermer").click(); } });
+  addEventListener("keydown", (e) => { if (e.key === "Escape") { if (modale.classList.contains("ouverte")) fermer(); if (fermerPack) fermerPack(); } });
 }
 
 /* ═════════ En-tête : se cache en descendant, réapparaît en remontant */
