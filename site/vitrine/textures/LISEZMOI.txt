@@ -1,6 +1,6 @@
 Texture du mur de nuit (chapitres 1 à 5 de la vitrine)
 
-Déposer ici une photo de mur nommée exactement : mur.jpg
+Photo du mur : mur.jpg (fournie par Goat, AdobeStock_17667850). Pour la changer, remplacer ce fichier :
 - grande et large de préférence (ex. 6000 × 1500 px ou plus), en JPG ;
 - elle se répète horizontalement si elle est moins large que le mur 3D ;
 - sans ce fichier, la vitrine dessine une texture de béton à la place.

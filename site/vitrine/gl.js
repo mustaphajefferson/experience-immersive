@@ -181,26 +181,6 @@ export function materielPlan(tex) {
   });
 }
 
-/* ─── Passants et voitures : silhouettes floues, filées par la vitesse */
-const PASSANT_FRAG = /* glsl */ `
-  uniform sampler2D uMap; uniform float uFlou, uAlpha;
-  varying vec2 vUv;
-  void main() {
-    vec4 c = vec4(0.0);
-    for (int i = -7; i <= 7; i++) c += texture2D(uMap, vUv + vec2(float(i) * uFlou / 15.0, 0.0));
-    c /= 15.0;
-    if (c.a < 0.003) discard;
-    gl_FragColor = vec4(c.rgb / c.a, c.a * uAlpha);
-    #include <colorspace_fragment>
-  }
-`;
-export function materielPassant(tex) {
-  return new THREE.ShaderMaterial({
-    vertexShader: SIMPLE_VERT, fragmentShader: PASSANT_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-    uniforms: { uMap: { value: tex }, uFlou: { value: 0.05 }, uAlpha: { value: 0 } },
-  });
-}
-
 /* ─── Poussière dans la lumière */
 export function poussiere(n = 500) {
   const g = new THREE.BufferGeometry(), p = new Float32Array(n * 3), s = new Float32Array(n);
@@ -236,7 +216,7 @@ const MOSAIQUE_VERT = /* glsl */ `
   attribute vec2 aRot, aEch, aDel;
   attribute vec4 aCell;
   attribute float aRatio, aRouge;
-  uniform float uQ, uL, uTime, uRepousse;
+  uniform float uQ, uL, uTime, uRepousse, uVie;
   uniform vec3 uSouris;
   varying vec2 vUv; varying float vRouge;
   void main() {
@@ -252,6 +232,15 @@ const MOSAIQUE_VERT = /* glsl */ `
       base = aQ + vec3(0.0, 0.0, (1.0 - kQ) * 7.0);
       rz = aRot.x + (1.0 - kQ) * 1.4;
       s = aEch.x * smoothstep(0.0, 0.2, eQ);
+      // le quartier bouge : une vague passe, des affiches se retournent, d'autres arrivent
+      base.z += sin(aQ.x * 0.16 + uTime * 1.4) * cos(aQ.y * 0.2 + uTime * 0.9) * 0.9 * uVie;
+      rz += sin(uTime * 0.8 + aQ.x * 0.5 + aQ.y) * 0.07 * uVie;
+      float ph = fract(uTime * 0.09 + aDel.y * 7.31);
+      float tour = clamp(ph / 0.045, 0.0, 1.0) * step(ph, 0.045);
+      s *= mix(1.0, abs(cos(tour * 3.14159)) * 0.9 + 0.1, uVie);
+      float pop = smoothstep(0.5, 0.52, ph) * (1.0 - smoothstep(0.52, 0.6, ph));
+      s *= 1.0 + pop * 0.35 * uVie;
+      base.z += pop * 1.2 * uVie;
     }
     vec2 dm = base.xy - uSouris.xy;
     float f = exp(-dot(dm, dm) / 2.2) * uRepousse;
@@ -289,7 +278,7 @@ export function mosaique(atlas, donnees) {
   g.instanceCount = n;
   const m = new THREE.ShaderMaterial({
     vertexShader: MOSAIQUE_VERT, fragmentShader: MOSAIQUE_FRAG, side: THREE.DoubleSide, transparent: true,
-    uniforms: { uAtlas: { value: atlas }, uQ: { value: 0 }, uL: { value: 0 }, uTime: { value: 0 }, uRepousse: { value: 0 }, uSouris: { value: new THREE.Vector3(99, 99, 0) }, uAlpha: { value: 1 } },
+    uniforms: { uAtlas: { value: atlas }, uQ: { value: 0 }, uL: { value: 0 }, uTime: { value: 0 }, uRepousse: { value: 0 }, uVie: { value: 0 }, uSouris: { value: new THREE.Vector3(99, 99, 0) }, uAlpha: { value: 1 } },
   });
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
@@ -449,46 +438,6 @@ export function textureReste(image, ratio) {
   return texture(c);
 }
 
-/* silhouettes de passants (noires, un peu floues) */
-export function texturePassant(v) {
-  const W = 420, H = 1000, [c, x] = toile(W, H);
-  x.filter = "blur(9px)";
-  x.fillStyle = x.strokeStyle = "#07070a"; x.lineCap = "round"; x.lineJoin = "round";
-  const pas = [0.16, -0.2, 0.1, 0.22][v % 4];
-  // tête et nuque d'un seul tenant
-  x.beginPath(); x.ellipse(212, 92, 38, 48, 0, 0, 7); x.fill();
-  if (v === 2) { x.beginPath(); x.ellipse(212, 96, 54, 62, 0, 0, 7); x.fill(); } // capuche
-  if (v === 0) { x.beginPath(); x.ellipse(212, 62, 50, 22, 0, 0, 7); x.fill(); } // bonnet
-  x.fillRect(190, 120, 44, 50);
-  // buste : épaules larges, manteau long pour certains
-  const bas = v === 1 ? 700 : 540;
-  x.beginPath(); x.moveTo(108, 210); x.quadraticCurveTo(110, 165, 212, 158); x.quadraticCurveTo(314, 165, 316, 210);
-  x.lineTo(v === 1 ? 300 : 286, bas); x.lineTo(v === 1 ? 124 : 138, bas); x.closePath(); x.fill();
-  if (v === 3) { x.beginPath(); x.roundRect(286, 200, 70, 230, 24); x.fill(); } // sac à dos
-  // bras le long du corps, qui balancent
-  x.lineWidth = 50;
-  [-1, 1].forEach((sens) => { x.beginPath(); x.moveTo(212 + sens * 92, 220); x.quadraticCurveTo(212 + sens * 104 + pas * 120 * sens, 380, 212 + sens * 92 + pas * 190 * sens, 520); x.stroke(); });
-  // jambes en marche
-  x.lineWidth = 62;
-  [[-30, pas], [30, -pas]].forEach(([dx, k]) => { x.beginPath(); x.moveTo(212 + dx, bas - 40); x.quadraticCurveTo(212 + dx + k * 140, 780, 212 + dx + k * 230, 985); x.stroke(); });
-  return texture(c);
-}
-export function textureVoiture() {
-  const W = 2400, H = 640, [c, x] = toile(W, H);
-  x.filter = "blur(5px)";
-  x.fillStyle = "#08080a";
-  x.beginPath(); x.moveTo(60, 520); x.lineTo(80, 380); x.quadraticCurveTo(160, 330, 520, 300); x.lineTo(760, 150); x.quadraticCurveTo(1100, 110, 1500, 140);
-  x.lineTo(1850, 300); x.quadraticCurveTo(2250, 320, 2330, 380); x.lineTo(2350, 520); x.closePath(); x.fill();
-  x.fillStyle = "#1c1d22"; x.beginPath(); x.moveTo(800, 170); x.quadraticCurveTo(1100, 135, 1450, 160); x.lineTo(1720, 295); x.lineTo(640, 300); x.closePath(); x.fill();
-  x.fillStyle = "#050506"; [[520, 520], [1880, 520]].forEach(([a, b]) => { x.beginPath(); x.arc(a, b, 120, 0, 7); x.fill(); });
-  // phares (avant à droite) et feux arrière
-  const lumiere = (X, Y, r, coul) => { const g = x.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, coul); g.addColorStop(0.25, coul); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.beginPath(); x.arc(X, Y, r, 0, 7); x.fill(); };
-  x.filter = "blur(2px)";
-  lumiere(2320, 360, 130, "rgba(255,250,230,1)");
-  lumiere(80, 380, 90, "rgba(255,30,20,1)");
-  return texture(c);
-}
-
 /* la médaille de la collection complète */
 export function textureMedaille() {
   const S = 1024, [c, x] = toile(S, S), m = S / 2;
@@ -504,17 +453,55 @@ export function textureMedaille() {
   return texture(c);
 }
 
-/* les points du logo SCRAP (pour la mosaïque de la fin) */
-export function pointsLogo(pas) {
-  const W = 1300, H = 330, [c, x] = toile(W, H);
-  x.fillStyle = "#000"; x.font = "800 320px Inter, Arial"; x.textBaseline = "alphabetic";
-  x.fillText("SCRAP", 0, 292);
-  const larg = Math.ceil(x.measureText("SCRAP").width);
-  const carre = { x: larg + 14, y: 44, s: 62 };
-  x.fillRect(carre.x, carre.y, carre.s, carre.s);
-  const d = x.getImageData(0, 0, W, H).data, pts = [];
-  for (let j = 0; j < H; j += pas) for (let i = 0; i < W; i += pas) {
-    if (d[(j * W + i) * 4 + 3] > 120) pts.push({ x: i, y: j, rouge: i >= carre.x && j <= carre.y + carre.s + 2 ? 1 : 0 });
+/* ─── Le mur final, à arracher : un collage d'affiches qui couvre l'écran.
+ * aK (0 → 1) : chaque affiche pivote autour de son bord haut, s'envole et rapetisse. */
+const ARRACHE_VERT = /* glsl */ `
+  attribute vec3 aPos;
+  attribute vec4 aCell;
+  attribute float aRatio, aEch, aRot, aDel, aDir, aK;
+  uniform float uIn;
+  varying vec2 vUv; varying float vOmbre;
+  void main() {
+    float e = clamp(uIn * 1.7 - aDel, 0.0, 1.0), kin = 1.0 - pow(1.0 - e, 4.0);
+    float k = aK;
+    float s = aEch * mix(1.35, 1.0, kin) * step(0.0001, e) * (1.0 - smoothstep(0.55, 1.0, k));
+    vec2 q = position.xy * vec2(aRatio, 1.0) * s;
+    float ang = k * 2.3;
+    vec3 v = vec3(q.x, q.y - s * 0.5, 0.0);
+    v = vec3(v.x, v.y * cos(ang) + s * 0.5, -v.y * sin(ang));
+    float rz = aRot + aDir * k * 1.3, c = cos(rz), sn = sin(rz);
+    v.xy = vec2(c * v.x - sn * v.y, sn * v.x + c * v.y);
+    vec3 base = aPos + vec3(aDir * k * k * 2.2, k * k * 3.2, (1.0 - kin) * 5.0 + k * 3.0);
+    vUv = aCell.xy + uv * aCell.zw;
+    vOmbre = 1.0 - 0.4 * sin(ang);
+    gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(base + v, 1.0);
   }
-  return { pts, largeur: carre.x + carre.s, hauteur: H };
+`;
+const ARRACHE_FRAG = /* glsl */ `
+  uniform sampler2D uAtlas;
+  varying vec2 vUv; varying float vOmbre;
+  void main() {
+    vec3 c = gl_FrontFacing ? texture2D(uAtlas, vUv).rgb : vec3(0.92, 0.91, 0.87);
+    gl_FragColor = vec4(c * vOmbre, 1.0);
+    #include <colorspace_fragment>
+  }
+`;
+export function murArrache(atlas, donnees) {
+  const plan = new THREE.PlaneGeometry(1, 1);
+  const g = new THREE.InstancedBufferGeometry();
+  g.index = plan.index;
+  g.setAttribute("position", plan.getAttribute("position"));
+  g.setAttribute("uv", plan.getAttribute("uv"));
+  const n = donnees.length;
+  const tab = (k, taille, dyn) => {
+    const a = new Float32Array(n * taille); donnees.forEach((d, i) => a.set([].concat(d[k] ?? 0), i * taille));
+    const attr = new THREE.InstancedBufferAttribute(a, taille); if (dyn) attr.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, attr); return attr;
+  };
+  tab("aPos", 3); tab("aCell", 4); tab("aRatio", 1); tab("aEch", 1); tab("aRot", 1); tab("aDel", 1); tab("aDir", 1);
+  const attrK = tab("aK", 1, true);
+  g.instanceCount = n;
+  const m = new THREE.ShaderMaterial({ vertexShader: ARRACHE_VERT, fragmentShader: ARRACHE_FRAG, side: THREE.DoubleSide, uniforms: { uAtlas: { value: atlas }, uIn: { value: 0 } } });
+  const mesh = new THREE.Mesh(g, m);
+  mesh.frustumCulled = false;
+  return { mesh, attrK };
 }

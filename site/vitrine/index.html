@@ -37,15 +37,27 @@
   <div class="rideau" id="r-rouge" style="background:#FF0000"></div>
   <div class="rideau" id="r-plan" style="background:#E4E3DD"></div>
   <div class="rideau" id="r-nuit" style="background:#0B0B0B"></div>
+  <!-- sous le mur final : ce qu'on découvre en l'arrachant -->
+  <div class="dessous" id="dessous">
+    <div class="dessous-logo" id="dessous-logo"><span>SCRAP<i></i></span></div>
+    <p class="dessous-titre" id="t-fin">Sors. Regarde. Ramasse.</p>
+    <div class="fin-actions" id="fin-actions">
+      <a class="bouton bouton--noir" href="../?app" data-curseur="Ouvrir">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M7 2h10v20H7zM11 18h2"/></svg>
+        Télécharger sur iPhone
+      </a>
+      <div class="qr"><img src="qr.svg" alt="QR code vers l'app SCRAP"><span class="mono">Scanne pour ouvrir l'app sur ton téléphone</span></div>
+    </div>
+  </div>
   <canvas id="gl" aria-hidden="true"></canvas>
   <div class="vignette" id="vignette"></div>
 
   <div class="couche avant">
     <!-- 01 La ville -->
-    <section class="chap chap-ville scrim-centre" data-chap="ville">
+    <section class="chap chap-ville scrim-gauche" data-chap="ville">
       <p class="mono surtitre"><i></i>Une app pour collectionner la rue</p>
       <h1 class="titre-geant titre-ville" id="t-ville"><span class="ligne">Ta ville</span><span class="ligne">en morceaux.</span></h1>
-      <p class="mono sous" id="ville-aide">Glisse pour faire tourner · survole une affiche · clique pour la retourner</p>
+      <p class="mono sous" id="ville-aide">Glisse pour faire tourner · survole une affiche</p>
     </section>
     <section class="chap chap-bas scrim-bas" data-chap="passes">
       <p class="mono num-chap">01 — La rue</p>
@@ -53,7 +65,8 @@
     </section>
     <!-- 02 Le constat : des étiquettes discrètes posées sur les affiches, puis la phrase -->
     <div class="etiquettes" id="etiquettes" aria-hidden="true">
-      <span class="etiquette"><i></i>Concert</span><span class="etiquette"><i></i>Expo</span><span class="etiquette"><i></i>Marché</span><span class="etiquette"><i></i>Fête</span>
+      <span class="etiquette"><i></i>Concert</span><span class="etiquette"><i></i>Expo</span><span class="etiquette"><i></i>Cinéma</span><span class="etiquette"><i></i>Marché</span>
+      <span class="etiquette"><i></i>Message politique</span><span class="etiquette"><i></i>Street art</span><span class="etiquette"><i></i>Graphisme</span><span class="etiquette"><i></i>Soirée</span>
     </div>
     <section class="chap chap-centre scrim-centre" data-chap="constat">
       <p class="mono num-chap">02 — Le constat</p>
@@ -101,7 +114,8 @@
     <section class="chap chap-bas" data-chap="mur">
       <p class="mono num-chap">08 — Ton mur</p>
       <h2 class="titre-l" id="t-mur">Compose ton mur.</h2>
-      <p class="sous-l" id="t-mur-sous">Scotche, superpose, déchire, partage.</p>
+      <ol class="verbes" id="verbes"><li>Superpose</li><li>Scotche</li><li>Déchire</li><li>Partage</li></ol>
+      <p class="mono partage" id="partage"><i></i>Ton mur est en ligne · Paris 20e</p>
     </section>
     <section class="chap chap-bas chap-quartier" data-chap="quartier">
       <h2 class="titre-geant" id="t-quartier"><span class="ligne">Ton mur.</span><span class="ligne">Ton quartier.</span></h2>
@@ -117,16 +131,9 @@
         <span>Rue Dénoyez · 650 m · 8 min à pied</span>
       </div>
     </section>
-    <!-- 10 Fin -->
-    <section class="chap chap-fin" data-chap="fin">
-      <h2 class="titre-l" id="t-fin">Sors. Regarde. Ramasse.</h2>
-      <div class="fin-actions" id="fin-actions">
-        <a class="bouton" href="../?app" data-curseur="Ouvrir">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M7 2h10v20H7zM11 18h2"/></svg>
-          Télécharger sur iPhone
-        </a>
-        <div class="qr"><img src="qr.svg" alt="QR code vers l'app SCRAP"><span class="mono">Scanne pour ouvrir l'app sur ton téléphone</span></div>
-      </div>
+    <!-- 10 Fin : l'indice, devant le mur à arracher -->
+    <section class="chap chap-indice" data-chap="fin">
+      <p class="mono indice-fin"><i></i>Passe la souris sur le mur pour l'arracher</p>
     </section>
   </div>
 

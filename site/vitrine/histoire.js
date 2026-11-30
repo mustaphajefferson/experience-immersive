@@ -1,12 +1,13 @@
 /* SCRAP — vitrine v2 · l'histoire d'une affiche
  * Une seule scène 3D, fixe, pilotée par une timeline au défilement (GSAP ScrollTrigger + Lenis).
  * Fil rouge : l'affiche « Seb Radix ». Elle tourne dans un tourbillon d'affiches (qu'on fait tourner
- * à la souris), se colle au mur de nuit où passent des gens et des bus, se fait scanner, s'arrache
- * en entier, devient une carte holo, complète une collection, se scotche sur ton mur (qui révèle
- * le quartier), se plante sur le plan de Belleville. À la fin, les morceaux forment SCRAP.
- * Le texte vit dans une couche DOM devant la 3D ; aucun texte masqué ne porte d'ombre. */
+ * à la souris), se colle au mur de nuit, se fait scanner, s'arrache en entier, devient une carte holo,
+ * complète une collection, se pose sur ton mur (qui révèle le quartier), se plante sur le plan de
+ * Belleville. À la fin, un mur d'affiches couvre l'écran : on l'arrache pour découvrir SCRAP.
+ * Règle des textes animés : leur état de départ est posé dès la création de la timeline
+ * (immediateRender), sinon le mot s'affiche, disparaît, puis remonte. */
 import * as THREE from "three";
-import { materielAffiche, materielMur, materielPlan, materielPassant, poussiere, mosaique, texture, textureMur, dosAnime, texturePlan, textureReste, texturePassant, textureVoiture, textureMedaille, pointsLogo } from "./gl.js";
+import { materielAffiche, materielMur, materielPlan, poussiere, mosaique, murArrache, texture, textureMur, dosAnime, texturePlan, textureReste, textureMedaille } from "./gl.js";
 
 gsap.registerPlugin(ScrollTrigger, SplitText, ScrambleTextPlugin, CustomEase);
 history.scrollRestoration = "manual";
@@ -23,10 +24,10 @@ CustomEase.create("claque", "M0,0 C0.2,0 0.25,1.25 0.5,1.05 0.7,0.95 0.85,1 1,1"
 /* ═════════ Les affiches */
 const HEROS = "seb";
 const COLLECTION = ["alta", "fiasco", "rose", "viudas", "sonda", "scrt", "timetable"];
-const ETIQUETTES = ["rexclub", "sanbimu", "flea", "bday"]; // Concert, Expo, Marché, Fête
-const MUR_CLES = ["citylimits", "juicy", "viudas", "skeleton", "anthem", "habitat", "white", "scrt", "colectivo", "cuba", "ozkan", "rose", "sonda", "presence",
-  "fiasco", "mexico", "osaka", "goodroom", "organik", "alta", "different", "spirito", "timetable", "kalayaan", "back2base", "chindi", "loquita", "icesea",
-  "saturday", "maldeojo"];
+// les huit affiches étiquetées pendant le constat (même ordre que les étiquettes du HTML)
+const ETIQUETTES = ["rexclub", "sanbimu", "cuba", "flea", "colectivo", "maldeojo", "osaka", "bday"];
+const MUR_CLES = ["citylimits", "juicy", "viudas", "skeleton", "anthem", "habitat", "white", "scrt", "ozkan", "rose", "sonda", "presence",
+  "fiasco", "mexico", "goodroom", "organik", "alta", "different", "spirito", "timetable", "kalayaan", "back2base", "chindi", "loquita", "icesea", "saturday"];
 const NOMS = {
   seb: "Seb Radix — Rank-O", rose: "Rose Frequency", citylimits: "City Limits", juicy: "Juicy — Summer Art Show", viudas: "Viudas Negras", skeleton: "Danse macabre",
   flea: "Late Edition Flea Market", anthem: "Anthem Night", habitat: "Habitat 67", white: "White Space", scrt: "SCRT Summer Party", colectivo: "Colectivo Mierda",
@@ -38,9 +39,9 @@ const NOMS = {
 const IMG = (k) => `../assets/affiches/${k}.jpg`;
 
 /* ═════════ Les temps du récit (en « écrans » de défilement) */
-const T = { ville: 0, passes: 1.0, constat: 2.4, sauf: 5.4, scan: 7.4, arrache: 10.4, rarete: 13.4, collection: 16.2, mur: 19.2, sortir: 23.0, fin: 26.4, FIN: 29.4 };
+const T = { ville: 0, passes: 1.0, constat: 2.4, sauf: 5.4, scan: 7.4, arrache: 10.4, rarete: 13.4, collection: 16.2, mur: 19.2, sortir: 24.5, fin: 27.9, FIN: 31.6 };
 const CHAPITRES = [["ville", "La ville", 0], ["constat", "Le constat", 4.6], ["sauf", "Le regard", 6.4], ["scan", "Le scan", 9.7], ["arrache", "Le scrap", 11.0],
-  ["rarete", "La rareté", 15.1], ["collection", "Collections", 19.0], ["mur", "Ton mur", 22.3], ["sortir", "Sortir", 25.9], ["fin", "À toi", 28.9]];
+  ["rarete", "La rareté", 15.1], ["collection", "Collections", 19.0], ["mur", "Ton mur", 22.0], ["sortir", "Sortir", 27.4], ["fin", "À toi", 29.4]];
 const ECRAN = 0.9;
 
 /* ═════════ Rendu */
@@ -54,12 +55,12 @@ const ANISO = renderer.capabilities.getMaxAnisotropy();
 
 /* ═════════ État animé par la timeline */
 const cam = { x: 0, y: 0, z: 14, lx: 0, ly: 0, lz: 0, par: 1, secousse: 0 };
-const monde = { nuit: 0, mur: 0, grisX: -30, dim: 0, chute: 0, lumAuto: 0, apparition: 0, passants: 0, poussiere: 1 };
+const monde = { nuit: 0, mur: 0, grisX: -30, dim: 0, chute: 0, lumAuto: 0, apparition: 0, phares: 0, poussiere: 1 };
 const h = { libre: 0, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, s: 1, curl: 0, wave: 0, scan: 0, scanOn: 0, lock: 0, holo: 0, dos: 0, dosP: 0, flash: 0, glow: 0, couleur: 0, tilt: 0, alpha: 1, scotch: 0 };
 const det = { v: 0, d: 0, lock: 0 };
-const fx = { plan: 0, planVis: 0, route: 0, toi: 0, cible: 0, vide: 0, balaye: -99, quartier: 0, logo: 0, repousse: 0, reste: 0, etiq: { 0: 0, 1: 0, 2: 0, 3: 0 } };
+const fx = { plan: 0, planVis: 0, route: 0, toi: 0, cible: 0, vide: 0, balaye: -99, quartier: 0, vie: 0, reste: 0, murIn: 0, dechire: 0, etiq: { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0 } };
 const md = { x: 0, y: 6, z: 1, ry: 0, rx: 0, s: 0.6, a: 0 };
-const vortex = { angle: 0, vitesse: 0.12, tient: false, dernierX: 0, depart: 0, bouge: 0 };
+const vortex = { angle: 0, vitesse: 0.12, tient: false, dernierX: 0, bouge: 0, cible: null };
 
 /* ═════════ Chargement */
 const gestion = new THREE.LoadingManager();
@@ -73,20 +74,20 @@ gestion.onProgress = (u, fait, total) => gsap.to(compte, { n: (fait / total) * 1
 } });
 const charge = new Promise((ok) => { gestion.onLoad = ok; gestion.onError = () => {}; });
 aCharger.forEach((k) => { textures[k] = chargeur.load(IMG(k), (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; }); });
-// la vraie texture du mur, si elle a été déposée dans vitrine/textures/mur.jpg
-const murPhoto = new Promise((ok) => new THREE.TextureLoader().load("textures/mur.jpg", (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; t.wrapS = THREE.RepeatWrapping; ok(t); }, undefined, () => ok(null)));
+// la photo du mur (vitrine/textures/mur.jpg) ; sans elle, une texture de béton dessinée
+const murPhoto = new Promise((ok) => new THREE.TextureLoader().load("textures/mur.jpg", (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; t.wrapS = THREE.MirroredRepeatWrapping; ok(t); }, undefined, () => ok(null)));
 const ratios = fetch("../assets/affiches/affiches.json").then((r) => r.json()).catch(() => ({}));
-const polices = Promise.race([Promise.all(["600 40px Inter", "800 40px Inter", "500 40px Inter"].map((f) => document.fonts.load(f))).then(() => document.fonts.ready), new Promise((r) => setTimeout(r, 3000))]);
+const polices = Promise.race([Promise.all(["600 40px Inter", "700 40px Inter", "500 40px Inter"].map((f) => document.fonts.load(f))).then(() => document.fonts.ready), new Promise((r) => setTimeout(r, 3000))]);
 Promise.all([charge, ratios, polices, murPhoto]).then(([, json, , photo]) => demarrer(json, photo));
 
 /* ═════════════════════════════════════════════════════════════════ */
 function demarrer(json, photoMur) {
   const RATIO = (k) => (json[k] && json[k].ratio) || 0.75;
 
-  /* ─── Le mur */
+  /* ─── Le mur de nuit */
   const mur = new THREE.Mesh(new THREE.PlaneGeometry(46, 11.5), materielMur(photoMur || textureMur()));
   mur.position.set(-1, -0.2, -0.05);
-  if (photoMur) { const img = photoMur.image; mur.material.uniforms.uRepete.value.set(Math.max(1, (46 / 11.5) / (img.width / img.height)), 1); }
+  if (photoMur) { const img = photoMur.image; mur.material.uniforms.uRepete.value.set((46 / 11.5) / (img.width / img.height), 1); }
   mur.renderOrder = -1;
   scene.add(mur);
   const poussieres = poussiere(600);
@@ -102,11 +103,12 @@ function demarrer(json, photoMur) {
       fentes.push({ x: x + hasard(-0.2, 0.2), y, h: hasard(1.55, 2.05), rz: hasard(-0.06, 0.06) });
     }
   }
-  // les quatre affiches étiquetées pendant le constat, choisies sur le trajet de la caméra
-  const cibles = [-4.6, -2.7, -0.9, 0.9].map((cx) => {
+  // les affiches étiquetées pendant le constat, réparties sur le trajet de la caméra
+  const XS_ETIQ = [-5.7, -4.6, -3.5, -2.4, -1.3, -0.2, 0.9, 1.6];
+  const cibles = XS_ETIQ.map((cx, n) => {
     let best = -1, d = 1e9;
-    fentes.forEach((f, i) => { const dd = Math.abs(f.x - cx) + (f.y < -1.3 ? 3 : 0); if (dd < d && !f.cle) { d = dd; best = i; } });
-    fentes[best].cle = ETIQUETTES[[-4.6, -2.7, -0.9, 0.9].indexOf(cx)];
+    fentes.forEach((f, i) => { const dd = Math.abs(f.x - cx) + (f.y < -1.3 ? 2.5 : 0) + (n % 2 ? (f.y > 0.5 ? 0 : 0.6) : (f.y > 0.5 ? 0.6 : 0)); if (dd < d && !f.cle) { d = dd; best = i; } });
+    fentes[best].cle = ETIQUETTES[n];
     return best;
   });
   let ki = 0;
@@ -129,7 +131,6 @@ function demarrer(json, photoMur) {
   scene.add(heros);
   const hp = { m: heros, k: HEROS, w: HW, hh: HH, t: 0, flip: 0, survol: 0, ...tour(N_TOUR - 1), theta: 0.5, yv: -0.6, r: 6.4, mur: { x: 3, y: 0.15, z: 0.06, rz: -0.02 }, phase: 1, delai: 0.2 };
   const HEROS_MUR = hp.mur;
-  // ce qui reste sur le mur après l'arrachage
   const reste = new THREE.Mesh(new THREE.PlaneGeometry(HW, HH), materielAffiche(textureReste(textures[HEROS].image, RATIO(HEROS)), HW, HH));
   reste.material.uniforms.uAlphaTex.value = 1;
   reste.position.set(HEROS_MUR.x, HEROS_MUR.y, 0.03);
@@ -139,33 +140,34 @@ function demarrer(json, photoMur) {
   /* ─── La collection Concerts (7 cartes) */
   const CH = 1.75;
   const GRILLE = [[-2.4, 0.75], [-0.8, 0.75], [0.8, 0.75], [2.4, 0.75], [-2.4, -1.35], [-0.8, -1.35], [0.8, -1.35], [2.4, -1.35]].map(([x, y]) => [x + 1.95, y]);
-  const MURPERSO = [[-3.5, 1.55, -0.1, 0.92], [-1.55, 1.75, 0.07, 0.88], [0.45, 1.45, -0.05, 0.95], [2.5, 1.7, 0.09, 0.9], [4.35, 1.3, -0.07, 0.92], [1.3, -0.75, 0.08, 0.95], [4.4, -0.95, -0.06, 0.9], [2.85, -0.85, -0.04, 1.08]];
-  const matsScotch = [];
+  // ton mur : un collage serré qui laisse le coin bas gauche au texte (x, y, rotation, échelle)
+  const MURPERSO = [[-3.0, 1.45, -0.09, 0.95], [-1.3, 1.7, 0.06, 0.9], [0.35, 1.35, -0.05, 0.98], [2.05, 1.65, 0.08, 0.92], [3.75, 1.3, -0.07, 0.95],
+    [1.0, -0.6, 0.07, 0.95], [4.1, -0.75, -0.05, 0.92], [2.55, -0.55, -0.03, 1.08]];
+  // scotch : il se déroule depuis un bout (scale.x de 0 à 1)
   const scotcher = (m, w, hh) => {
     const mat = new THREE.MeshBasicMaterial({ color: 0xEDE3C8, transparent: true, opacity: 0, depthWrite: false });
-    matsScotch.push(mat);
-    [[-w * 0.3, hh * 0.5, 0.5], [w * 0.32, -hh * 0.5, -0.45]].forEach(([x, y, r]) => {
-      const s = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.16), mat);
-      s.position.set(x, y, 0.035); s.rotation.z = r + hasard(-0.15, 0.15); s.renderOrder = 6; m.add(s);
+    const bandes = [[-w * 0.3, hh * 0.5, 0.5], [w * 0.32, -hh * 0.5, -0.45]].map(([x, y, r0]) => {
+      const r = r0 + hasard(-0.15, 0.15), g = new THREE.PlaneGeometry(0.56, 0.16).translate(0.28, 0, 0);
+      const s = new THREE.Mesh(g, mat);
+      s.position.set(x - Math.cos(r) * 0.28, y - Math.sin(r) * 0.28, 0.035); s.rotation.z = r; s.renderOrder = 6; s.scale.x = 0.001; m.add(s);
+      return s;
     });
-    return mat;
+    return { mat, bandes };
   };
   const cartes = COLLECTION.map((k, i) => {
-    const r = RATIO(k), m = new THREE.Mesh(new THREE.PlaneGeometry(CH * r, CH, 12, 12), materielAffiche(textures[k], CH * r, CH));
+    const r = RATIO(k), m = new THREE.Mesh(new THREE.PlaneGeometry(CH * r, CH, 16, 16), materielAffiche(textures[k], CH * r, CH));
     m.material.uniforms.uAlpha.value = 0;
     scene.add(m);
-    const c = { m, k, x: hasard(11, 16), y: hasard(-6, 6), z: hasard(-4, 3), rx: hasard(-1.5, 1.5), ry: hasard(-1.5, 1.5), rz: hasard(-1, 1), s: 1, a: 0, wave: 0, scotch: 0, i };
-    c.matScotch = scotcher(m, CH * r, CH);
+    const c = { m, k, x: hasard(11, 16), y: hasard(-6, 6), z: hasard(-4, 3), rx: hasard(-1.5, 1.5), ry: hasard(-1.5, 1.5), rz: hasard(-1, 1), s: 1, a: 0, wave: 0, curl: 0, scotch: 0, i };
+    c.scotchs = scotcher(m, CH * r, CH);
     return c;
   });
-  const matScotchHeros = scotcher(heros, HW, HH);
-  // la case vide, en pointillé
+  const scotchHeros = scotcher(heros, HW, HH);
   const vide = (() => {
     const w = CH * 0.72, hh = CH, pts = [[-w / 2, -hh / 2], [w / 2, -hh / 2], [w / 2, hh / 2], [-w / 2, hh / 2], [-w / 2, -hh / 2]].map(([a, b]) => new THREE.Vector3(a, b, 0));
     const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: 0x111111, dashSize: 0.08, gapSize: 0.06, transparent: true, opacity: 0 }));
     l.computeLineDistances(); l.position.set(GRILLE[7][0], GRILLE[7][1], 0); scene.add(l); return l;
   })();
-  // la médaille de la collection complète
   const medaille = new THREE.Group();
   const texMed = textureMedaille();
   const matsMed = [new THREE.MeshBasicMaterial({ color: 0x9a0000, transparent: true }), new THREE.MeshBasicMaterial({ map: texMed, transparent: true }), new THREE.MeshBasicMaterial({ map: texMed, transparent: true })];
@@ -175,16 +177,9 @@ function demarrer(json, photoMur) {
   medaille.renderOrder = 8;
   scene.add(medaille);
 
-  /* ─── Passants et bus, la nuit */
-  const SOL = -3.6; // le trottoir : les passants coupés à mi-cuisse, les voitures en bas de l'image
-  const passants = [0, 1, 2, 3].map((v) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 5.0), materielPassant(texturePassant(v)));
-    m.visible = false; m.renderOrder = 9; scene.add(m);
-    return { m, type: "pieton", actif: false, v: 0, w: 2.1 };
-  });
-  const bus = (() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(15.75, 4.2), materielPassant(textureVoiture())); m.visible = false; m.renderOrder = 9; scene.add(m); return { m, type: "bus", actif: false, v: 0, w: 15.75 }; })();
-  let prochainPassant = 0, prochainBus = 0;
-  const phare = new THREE.Vector3(0, 0, 0);
+  /* ─── Les phares des voitures qui passent, la nuit (on ne voit que leur lumière sur le mur) */
+  const phare = new THREE.Vector3(0, -1.2, 0);
+  let prochainPhare = 2, phareDebut = -10;
 
   /* ─── Le plan du quartier, toi, la cible, le chemin */
   const PW = 14, PD = 14 * (780 / 1000), PY = -1.6;
@@ -220,7 +215,7 @@ function demarrer(json, photoMur) {
   cible.position.set(cx, PY, cz);
   scene.add(cible);
 
-  /* ─── La mosaïque : les murs du quartier, puis le logo SCRAP */
+  /* ─── L'atlas des affiches (pour la mosaïque du quartier et le mur final) */
   const cles = aCharger.filter((k) => textures[k].image);
   const atlasC = document.createElement("canvas"); atlasC.width = atlasC.height = 2048;
   const ax = atlasC.getContext("2d"), CELL = 2048 / 6;
@@ -231,30 +226,35 @@ function demarrer(json, photoMur) {
     return { cell: [x0 / 2048, 1 - (y0 + hgt) / 2048, wid / 2048, hgt / 2048], ratio: wid / hgt };
   });
   const atlas = texture(atlasC);
-  const logo = pointsLogo(10);
-  const xs = logo.pts.map((p) => p.x), ys = logo.pts.map((p) => p.y);
-  const bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys);
-  const LW = 14, ech = LW / (bx1 - bx0), LOGO_Y = 1.7;
+  const auHasard = () => cellules[Math.floor(hasard(0, cellules.length))];
+
+  /* ─── Le quartier : des centaines de murs autour du tien */
   const blocs = [];
   for (let by = -5; by <= 5; by++) for (let bx = -7; bx <= 7; bx++) if (bx || by) blocs.push([bx * 10.2 + (by % 2) * 2.5, by * 5.9]);
   const distMax = Math.hypot(7 * 10.2, 5 * 5.9);
-  const donnees = logo.pts.map((p, i) => {
-    const c = cellules[Math.floor(hasard(0, cellules.length))];
-    const b = blocs[Math.floor(i / 8)], j = i % 8;
-    const q = b ? [b[0] + (MURPERSO[j % 8][0] + hasard(-0.4, 0.4)) * 1.05, b[1] + MURPERSO[j % 8][1] * 1.05 + hasard(-0.3, 0.3), hasard(0, 0.2)] : [0, 0, -50];
-    return {
-      aQ: q, aL: [(p.x - (bx0 + bx1) / 2) * ech, -(p.y - (by0 + by1) / 2) * ech + LOGO_Y, hasard(-0.15, 0.15)],
-      aD: [hasard(-34, 34), hasard(-20, 20), hasard(-40, 10)],
-      aRot: [hasard(-0.14, 0.14), hasard(-0.45, 0.45)], aEch: [b ? hasard(1.55, 1.9) : 0, 0.3 + hasard(0, 0.08)],
-      aDel: [b ? (Math.hypot(b[0], b[1]) / distMax) * 0.6 + hasard(0, 0.06) : 0, ((p.x - bx0) / (bx1 - bx0)) * 0.45 + hasard(0, 0.15)],
-      aCell: c.cell, aRatio: c.ratio, aRouge: p.rouge,
-    };
-  });
-  const mosa = mosaique(atlas, donnees);
+  const donneesQ = [];
+  blocs.forEach((b) => MURPERSO.forEach((m) => {
+    const c = auHasard();
+    donneesQ.push({ aQ: [b[0] + (m[0] + hasard(-0.4, 0.4)) * 1.05, b[1] + m[1] * 1.05 + hasard(-0.3, 0.3), hasard(0, 0.2)], aL: [0, 0, 0], aD: [0, 0, 0],
+      aRot: [hasard(-0.14, 0.14), 0], aEch: [hasard(1.55, 1.9), 0], aDel: [(Math.hypot(b[0], b[1]) / distMax) * 0.6 + hasard(0, 0.06), hasard(0, 1)], aCell: c.cell, aRatio: c.ratio, aRouge: 0 });
+  }));
+  const mosa = mosaique(atlas, donneesQ);
   scene.add(mosa);
-  // un cadre blanc autour de ton mur, pour le retrouver parmi les autres
-  const cadreMur = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-4.7, -2.2], [5.4, -2.2], [5.4, 2.95], [-4.7, 2.95]].map(([a, b]) => new THREE.Vector3(a, b, 0.4))), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 }));
+  const cadreMur = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-3.9, -1.65], [4.85, -1.65], [4.85, 2.65], [-3.9, 2.65]].map(([a, b]) => new THREE.Vector3(a, b, 0.5))), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 }));
   scene.add(cadreMur);
+
+  /* ─── Le mur final, qui couvre l'écran ; on l'arrache pour découvrir SCRAP */
+  const donneesF = [], autoF = [];
+  for (let couche = 0; couche < 2; couche++) {
+    for (let y = -4.6; y <= 4.7; y += 0.74) for (let x = -10.5; x <= 10.6; x += 0.62) {
+      const c = auHasard(), px = x + hasard(-0.18, 0.18) + (couche ? 0.31 : 0), py = y + hasard(-0.15, 0.15) + (couche ? 0.37 : 0);
+      donneesF.push({ aPos: [px, py, couche * 0.02 + hasard(0, 0.25)], aCell: c.cell, aRatio: c.ratio, aEch: hasard(1.0, 1.35), aRot: hasard(-0.22, 0.22), aDel: hasard(0, 0.6), aDir: hasard(-1, 1), aK: 0 });
+      autoF.push(Math.hypot(px * 0.8, py) / 11 + hasard(0, 0.12));
+    }
+  }
+  const murFin = murArrache(atlas, donneesF);
+  scene.add(murFin.mesh);
+  const N_F = donneesF.length, kF = murFin.attrK.array, debutF = new Float32Array(N_F).fill(1e9), posF = donneesF.map((d) => d.aPos);
 
   /* ═════════ Les textes */
   const lignes = (el) => new SplitText(el, { type: "lines", mask: "lines", linesClass: "ligne-int" }).lines;
@@ -262,11 +262,11 @@ function demarrer(json, photoMur) {
   const TX = {
     ville: lettres($("#t-ville")), passes: lignes($("#t-passes")), plus: lignes($("#t-plus")), sauf: lettres($("#t-sauf")), oeil: lignes($("#t-oeil")),
     arrache: lettres($("#t-arrache")), arracheSous: lignes($("#t-arrache-sous")), rarete: lignes($("#t-rarete")), collection: lignes($("#t-collection")),
-    mur: lignes($("#t-mur")), murSous: lignes($("#t-mur-sous")), quartier: lettres($("#t-quartier")), quartierSous: lignes($("#t-quartier-sous")),
-    sortir: lignes($("#t-sortir")), fin: lignes($("#t-fin")),
+    mur: lignes($("#t-mur")), quartier: lettres($("#t-quartier")), quartierSous: lignes($("#t-quartier-sous")), sortir: lignes($("#t-sortir")),
   };
   const sec = (n) => $(`.chap[data-chap="${n}"]`);
   const ETIQ = $$("#etiquettes .etiquette");
+  const VERBES = $$("#verbes li");
 
   /* ═════════ Sommaire */
   const sommaire = $("#sommaire");
@@ -280,13 +280,15 @@ function demarrer(json, photoMur) {
   const ROOT = document.documentElement;
   const ENCRE_CLAIRE = { "--encre": "#F2F1EC", "--encre-2": "rgba(242,241,236,.6)" };
   const ENCRE_SOMBRE = { "--encre": "#111111", "--encre-2": "rgba(17,17,17,.6)" };
-  const montre = (n, t) => tl.fromTo(sec(n), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.2, ease: "none", immediateRender: false }, t);
+  const montre = (n, t) => tl.fromTo(sec(n), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.2, ease: "none" }, t);
   const cache = (n, t) => tl.to(sec(n), { autoAlpha: 0, duration: 0.2, ease: "none" }, t);
-  const entre = (els, t, d = 0.55, st = 0.07) => tl.fromTo(els, { yPercent: 118 }, { yPercent: 0, duration: d, stagger: st, ease: "power3.out", immediateRender: false }, t);
+  // l'état de départ (caché sous le masque) est posé tout de suite : pas de mot qui s'affiche puis saute
+  const entre = (els, t, d = 0.55, st = 0.07) => tl.fromTo(els, { yPercent: 118 }, { yPercent: 0, duration: d, stagger: st, ease: "power3.out" }, t);
   const sort = (els, t, d = 0.35, st = 0.04) => tl.to(els, { yPercent: -118, duration: d, stagger: st, ease: "power2.in" }, t);
-  const apparait = (sel, t, d = 0.4) => tl.fromTo(sel, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: d, stagger: 0.08, ease: "power3.out", immediateRender: false }, t);
+  const apparait = (sel, t, d = 0.4) => tl.fromTo(sel, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: d, stagger: 0.08, ease: "power3.out" }, t);
   const rideau = (id, de, vers, t, d = 0.8) => tl.set(id, { visibility: "visible" }, t)
-    .fromTo(id, { clipPath: de }, { clipPath: vers, duration: d, ease: "power3.inOut", immediateRender: false }, t);
+    .fromTo(id, { clipPath: de }, { clipPath: vers, duration: d, ease: "power3.inOut" }, t);
+  gsap.set(".rideau", { visibility: "hidden" });
 
   // 01 — LA VILLE : le tourbillon se pose sur le mur, la nuit tombe
   tl.to(TX.ville, { yPercent: -118, duration: 0.4, stagger: 0.01, ease: "power2.in" }, 0.12)
@@ -297,34 +299,34 @@ function demarrer(json, photoMur) {
     .to(cam, { x: -5.2, y: 0, z: 7.4, lx: -5.2, ly: 0, lz: 0, duration: 2.0, ease: "power2.inOut" }, 0.3)
     .to(monde, { mur: 1, duration: 0.8, ease: "none" }, 0.9)
     .to(monde, { nuit: 1, duration: 1.2, ease: "none" }, 0.8)
-    .to(monde, { passants: 1, duration: 0.4, ease: "none" }, 1.8);
+    .to(monde, { phares: 1, duration: 0.4, ease: "none" }, 1.8);
   montre("passes", T.passes + 0.2);
   entre(TX.passes, T.passes + 0.25, 0.6, 0.08);
   sort(TX.passes, T.constat - 0.15);
   cache("passes", T.constat + 0.15);
 
-  // 02 — LE CONSTAT : travelling le long du mur ; des étiquettes discrètes, puis tout devient gris
+  // 02 — LE CONSTAT : travelling le long du mur ; des bandeaux discrets nomment les catégories, puis tout devient gris
   tl.to(cam, { x: 1.2, z: 6.9, lx: 1.4, duration: 3.0, ease: "sine.inOut" }, T.constat)
     .to(monde, { nuit: 0.72, duration: 0.6, ease: "none" }, T.constat)
-    .to(monde, { grisX: 16, duration: 2.2, ease: "none" }, T.constat + 0.6);
-  [0, 1, 2, 3].forEach((i) => {
-    tl.to(fx.etiq, { [i]: 1, duration: 0.25, ease: "back.out(2)" }, T.constat + 0.15 + i * 0.38)
-      .to(fx.etiq, { [i]: 0, duration: 0.2, ease: "power2.in" }, T.constat + 1.55 + i * 0.04);
+    .to(monde, { grisX: 16, duration: 2.2, ease: "none" }, T.constat + 0.7);
+  ETIQ.forEach((_, i) => {
+    tl.to(fx.etiq, { [i]: 1, duration: 0.22, ease: "back.out(2)" }, T.constat + 0.15 + i * 0.19)
+      .to(fx.etiq, { [i]: 0, duration: 0.2, ease: "power2.in" }, T.constat + 1.6 + i * 0.03);
   });
-  montre("constat", T.constat + 1.6);
-  entre(TX.plus, T.constat + 1.65, 0.6);
+  montre("constat", T.constat + 1.75);
+  entre(TX.plus, T.constat + 1.8, 0.6);
   sort(TX.plus, T.sauf - 0.3);
   cache("constat", T.sauf - 0.05);
 
-  // 03 — SAUF UNE : la seule qui garde ses couleurs ; la lumière va vers elle
-  tl.to(monde, { passants: 0, duration: 0.3, ease: "none" }, T.sauf - 0.1)
+  // 03 — SAUF UNE
+  tl.to(monde, { phares: 0, duration: 0.3, ease: "none" }, T.sauf - 0.1)
     .to(h, { couleur: 1, duration: 0.6, ease: "power2.out" }, T.sauf)
     .to(h, { glow: 1, duration: 0.3, ease: "power2.out" }, T.sauf + 0.1)
     .to(h, { glow: 0.25, duration: 0.6 }, T.sauf + 0.45)
     .to(monde, { dim: 0.6, lumAuto: 1, duration: 0.9 }, T.sauf)
     .to(cam, { x: 1.5, y: 0.1, z: 5.6, lx: 2.25, ly: 0.12, duration: 1.7, ease: "power3.inOut" }, T.sauf + 0.1);
   montre("sauf", T.sauf + 0.15);
-  tl.fromTo(TX.sauf, { yPercent: 118 }, { yPercent: 0, duration: 0.55, stagger: 0.035, ease: "expo.out", immediateRender: false }, T.sauf + 0.2);
+  tl.fromTo(TX.sauf, { yPercent: 118 }, { yPercent: 0, duration: 0.55, stagger: 0.035, ease: "expo.out" }, T.sauf + 0.2);
   entre(TX.oeil, T.sauf + 0.6);
   tl.to(TX.sauf, { yPercent: -118, duration: 0.35, stagger: 0.015, ease: "power2.in" }, T.scan - 0.4);
   sort(TX.oeil, T.scan - 0.4);
@@ -336,7 +338,7 @@ function demarrer(json, photoMur) {
     .to(monde, { dim: 0.78, duration: 0.6 }, S)
     .to(h, { glow: 0, duration: 0.3 }, S)
     .set("#viseur", { visibility: "visible" }, S + 0.15)
-    .fromTo(".viseur-cadre i, .viseur-haut, .viseur-tiers", { opacity: 0, scale: 1.08 }, { opacity: 1, scale: 1, duration: 0.35, stagger: 0.03, ease: "power3.out", immediateRender: false }, S + 0.15)
+    .fromTo(".viseur-cadre i, .viseur-haut, .viseur-tiers", { opacity: 0, scale: 1.08 }, { opacity: 1, scale: 1, duration: 0.35, stagger: 0.03, ease: "power3.out" }, S + 0.15)
     .to(det, { v: 1, duration: 0.2 }, S + 0.4)
     .to(det, { d: 1, duration: 1.2, ease: "none" }, S + 0.4)
     .to(h, { scanOn: 1, duration: 0.15 }, S + 0.6)
@@ -348,15 +350,15 @@ function demarrer(json, photoMur) {
     .to("#flash", { opacity: 0, duration: 0.45, ease: "power2.out" }, S + 2.05)
     .to(h, { flash: 0, scanOn: 0, lock: 0, duration: 0.4, ease: "power2.out" }, S + 2.05)
     .to(det, { v: 0, duration: 0.2 }, S + 2.05)
-    .to(".viseur-resultat", { opacity: 1, duration: 0.2 }, S + 2.1)
+    .fromTo(".viseur-resultat", { opacity: 0 }, { opacity: 1, duration: 0.2 }, S + 2.1)
     .fromTo("#v-num", { scrambleText: { text: "N° ???", chars: "0123456789" } }, { scrambleText: { text: "N° 004", chars: "0123456789" }, duration: 0.45, ease: "none", immediateRender: false }, S + 2.1)
     .to(".viseur-cadre i, .viseur-haut, .viseur-tiers, .viseur-resultat", { opacity: 0, duration: 0.3 }, T.arrache - 0.35)
     .set("#viseur", { visibility: "hidden" }, T.arrache - 0.04);
 
-  // 05 — ARRACHE : le papier se décolle en entier depuis le coin, les autres tombent, le fond s'ouvre en blanc
+  // 05 — ARRACHE : vu de biais, le papier se décolle en entier depuis le coin ; les autres tombent
   const A = T.arrache;
   montre("arrache", A);
-  tl.fromTo(TX.arrache, { yPercent: 118 }, { yPercent: 0, duration: 0.45, stagger: 0.03, ease: "expo.out", immediateRender: false }, A + 0.05);
+  tl.fromTo(TX.arrache, { yPercent: 118 }, { yPercent: 0, duration: 0.45, stagger: 0.03, ease: "expo.out" }, A + 0.05);
   entre(TX.arracheSous, A + 0.35);
   tl.to(TX.arrache, { yPercent: -150, rotation: () => hasard(-25, 25), duration: 0.4, stagger: 0.02, ease: "power2.in" }, A + 1.25);
   sort(TX.arracheSous, A + 1.25);
@@ -385,7 +387,7 @@ function demarrer(json, photoMur) {
     .set(h, { ry: 0 }, R + 2.7);
   montre("rarete", R + 0.1);
   entre(TX.rarete, R + 0.15);
-  tl.fromTo("#rarete-n", { yPercent: 105 }, { yPercent: 0, duration: 0.4, ease: "power3.out", immediateRender: false }, R + 0.35)
+  tl.fromTo("#rarete-n", { yPercent: 105 }, { yPercent: 0, duration: 0.4, ease: "power3.out" }, R + 0.35)
     .to("#rarete-n", { scrambleText: { text: "N° 004", chars: "0123456789" }, duration: 0.5, ease: "none" }, R + 0.45);
   apparait(".rarete-bloc .sous-l", R + 0.5);
   apparait("#paliers li", R + 0.6, 0.35);
@@ -394,7 +396,7 @@ function demarrer(json, photoMur) {
   tl.to(".rarete-bloc, #indice-holo", { opacity: 0, duration: 0.3 }, T.collection - 0.35);
   cache("rarete", T.collection - 0.05);
 
-  // 07 — LES COLLECTIONS : les sept autres arrivent, la case vide attend, la carte s'y range
+  // 07 — LES COLLECTIONS
   const C = T.collection;
   tl.to(h, { tilt: 0, holo: 0.35, x: 2.8, y: 0.5, z: 2.2, s: 1.0, duration: 0.8 }, C)
     .to(cam, { x: 0, y: -0.25, z: 10.8, lx: 0, ly: -0.25, par: 0.6, duration: 1.0, ease: "power3.inOut" }, C);
@@ -407,8 +409,8 @@ function demarrer(json, photoMur) {
     .to(h, { keyframes: [{ x: GRILLE[7][0] + 0.4, y: 1.6, z: 1.6, rz: -0.3, duration: 0.45, ease: "power2.out" }, { x: GRILLE[7][0], y: GRILLE[7][1], z: 0.05, rz: 0, s: CH / HH, duration: 0.45, ease: "power3.in" }] }, C + 1.45)
     .to(fx, { vide: 0, duration: 0.1 }, C + 2.3)
     .to("#compteur-7", { yPercent: -110, duration: 0.25, ease: "power3.in" }, C + 2.35)
-    .fromTo("#compteur-8", { yPercent: 110 }, { yPercent: 0, duration: 0.3, ease: "back.out(2)", immediateRender: false }, C + 2.45)
-    .to("#compteur-badge", { opacity: 1, duration: 0.3 }, C + 2.6)
+    .fromTo("#compteur-8", { yPercent: 110 }, { yPercent: 0, duration: 0.3, ease: "back.out(2)" }, C + 2.45)
+    .fromTo("#compteur-badge", { opacity: 0 }, { opacity: 1, duration: 0.3 }, C + 2.6)
     .fromTo(fx, { balaye: -9 }, { balaye: 10, duration: 0.6, ease: "none", immediateRender: false }, C + 2.4)
     .to(fx, { balaye: -99, duration: 0.01 }, C + 3.0)
     .to([...cartes, h], { y: "+=0.28", duration: 0.12, stagger: 0.04, yoyo: true, repeat: 1, ease: "power2.out" }, C + 2.38)
@@ -422,48 +424,71 @@ function demarrer(json, photoMur) {
   tl.to("#compteur", { opacity: 0, duration: 0.25 }, T.mur - 0.3);
   cache("collection", T.mur - 0.05);
 
-  // 08 — TON MUR : rouge ; chaque carte claque sur le mur et se scotche ; puis on recule : c'est tout le quartier
+  // 08 — TON MUR : quatre gestes de l'app, l'un après l'autre : superpose, scotche, déchire, partage
   const M = T.mur;
   rideau("#r-rouge", "inset(100% 0% 0% 0%)", "inset(0% 0% 0% 0%)", M, 0.6);
   tl.to(ROOT, { "--encre": "#FFFFFF", "--encre-2": "rgba(255,255,255,.78)", duration: 0.4, ease: "none" }, M)
     .to(md, { s: 0.001, a: 0, duration: 0.3, ease: "power2.in" }, M)
     .to(h, { holo: 0.12, duration: 0.4 }, M)
-    .to(cam, { x: 1.2, y: 0.4, z: 9.6, lx: 0.4, ly: 0.3, par: 0.8, duration: 0.9, ease: "power3.inOut" }, M);
+    .to(cam, { x: 0.9, y: 0.2, z: 9.2, lx: 0.6, ly: 0.35, par: 0.7, duration: 1.1, ease: "power3.inOut" }, M + 0.6);
+  montre("mur", M + 0.25);
+  entre(TX.mur, M + 0.3);
+  apparait("#verbes li", M + 0.45, 0.3);
+  const verbe = (i, t) => { tl.set(VERBES[i], { attr: { "data-etat": "actif" } }, t); if (i) tl.set(VERBES[i - 1], { attr: { "data-etat": "fait" } }, t); };
+  // superpose : les cartes glissent sur le mur et se chevauchent, chacune posée à la main (celles du bas à gauche d'abord, pour libérer le texte)
+  verbe(0, M + 0.55);
+  const ORDRE = [4, 0, 5, 1, 6, 2, 7, 3];
   [...cartes, null].forEach((c, i) => {
-    const o = c || h, [x, y, r, s0] = MURPERSO[i], s = c ? s0 : (s0 * CH) / HH, t0 = M + 0.2 + i * 0.19;
-    tl.to(o, { x: x * 0.45, y: y * 0.45, z: 5.0, rx: hasard(-0.6, 0.6), ry: hasard(-0.8, 0.8), rz: hasard(-0.5, 0.5), s: s * 1.2, duration: 0.24, ease: "power2.out" }, t0)
-      .to(o, { x, y, z: 0.13 * i, rx: 0, ry: 0, rz: r, s, duration: 0.16, ease: "power4.in" }, t0 + 0.24)
-      .fromTo(o, { wave: 0.8 }, { wave: 0, duration: 0.5, ease: "power2.out", immediateRender: false }, t0 + 0.4)
-      .to(o, { scotch: 1, duration: 0.1, ease: "none" }, t0 + 0.42)
-      .fromTo(cam, { secousse: 0.55 }, { secousse: 0, duration: 0.18, ease: "power2.out", immediateRender: false }, t0 + 0.4);
+    const o = c || h, [x, y, r, s0] = MURPERSO[i], s = c ? s0 : (s0 * CH) / HH, t0 = M + 0.5 + ORDRE.indexOf(i) * 0.1;
+    tl.to(o, { keyframes: [
+      { x: lerp(o === h ? GRILLE[7][0] : GRILLE[i][0], x, 0.6), y: lerp(o === h ? GRILLE[7][1] : GRILLE[i][1], y, 0.6) + 0.35, z: 1.4, rz: r + hasard(-0.4, 0.4), s: s * 1.08, duration: 0.35, ease: "power2.out" },
+      { x, y, z: 0.14 * i, rz: r, s, rx: 0, ry: 0, duration: 0.3, ease: "back.out(1.4)" },
+    ] }, t0);
   });
-  montre("mur", M + 0.3);
-  entre(TX.mur, M + 0.35);
-  entre(TX.murSous, M + 0.6);
-  sort([...TX.mur, ...TX.murSous], M + 1.85);
-  cache("mur", M + 2.15);
-  tl.to(cam, { x: 14, y: -9, z: 34, lx: 2.5, ly: 1.5, lz: 0, par: 0.3, duration: 1.5, ease: "power3.inOut" }, M + 1.9)
-    .to(fx, { quartier: 1, duration: 1.1, ease: "none" }, M + 2.0);
-  montre("quartier", M + 2.35);
-  tl.fromTo(TX.quartier, { yPercent: 118 }, { yPercent: 0, duration: 0.5, stagger: 0.02, ease: "expo.out", immediateRender: false }, M + 2.4);
-  entre(TX.quartierSous, M + 2.75);
+  // scotche : les bandes se déroulent
+  verbe(1, M + 1.55);
+  [...cartes, h].forEach((o, i) => tl.to(o, { scotch: 1, duration: 0.22, ease: "power2.out" }, M + 1.6 + i * 0.06));
+  // déchire : un coin se soulève, l'affiche tremble
+  verbe(2, M + 2.25);
+  tl.to(cartes[0], { curl: 0.42, duration: 0.45, ease: "power2.inOut" }, M + 2.3)
+    .to(cartes[3], { curl: 0.3, duration: 0.4, ease: "power2.inOut" }, M + 2.45)
+    .fromTo(cam, { secousse: 0.5 }, { secousse: 0, duration: 0.3, immediateRender: false }, M + 2.5);
+  // partage : flash photo, le mur est en ligne
+  verbe(3, M + 2.9);
+  tl.to("#flash", { opacity: 0.85, duration: 0.05, ease: "none" }, M + 2.95)
+    .to("#flash", { opacity: 0, duration: 0.4, ease: "power2.out" }, M + 3.0)
+    .fromTo("#partage", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.3, ease: "back.out(2)" }, M + 3.05);
+  sort(TX.mur, M + 3.5);
+  tl.to("#verbes, #partage", { opacity: 0, duration: 0.25 }, M + 3.5);
+  cache("mur", M + 3.8);
+  // recul : ton mur n'est qu'un mur parmi des centaines, et le quartier bouge
+  tl.to(cam, { x: 14, y: -9, z: 34, lx: 2.5, ly: 1.5, lz: 0, par: 0.3, duration: 1.4, ease: "power3.inOut" }, M + 3.4)
+    .to(fx, { quartier: 1, duration: 1.0, ease: "none" }, M + 3.5)
+    .fromTo(cadreMur.material, { opacity: 0 }, { opacity: 1, duration: 0.3, immediateRender: false }, M + 3.7)
+    .to(fx, { vie: 1, duration: 0.6 }, M + 4.1);
+  montre("quartier", M + 3.85);
+  // les encadrés blancs se déroulent, puis les lettres montent dedans
+  tl.fromTo(".chap-quartier .titre-geant .ligne, .chap-quartier .sous-l", { clipPath: "inset(0% 100% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.45, stagger: 0.08, ease: "power3.inOut" }, M + 3.85)
+    .fromTo(TX.quartier, { yPercent: 118 }, { yPercent: 0, duration: 0.5, stagger: 0.02, ease: "expo.out" }, M + 4.05);
+  entre(TX.quartierSous, M + 4.25);
   tl.to(TX.quartier, { yPercent: -118, duration: 0.3, stagger: 0.01, ease: "power2.in" }, T.sortir - 0.3);
   sort(TX.quartierSous, T.sortir - 0.3);
   cache("quartier", T.sortir);
 
-  // 09 — SORTIR : on bascule au-dessus du quartier, les scraps se plantent sur le plan
+  // 09 — SORTIR : on bascule au-dessus du quartier, les scraps se posent sur le plan
   const O = T.sortir;
   rideau("#r-plan", "inset(0% 0% 100% 0%)", "inset(0% 0% 0% 0%)", O, 0.7);
   tl.to(ROOT, { ...ENCRE_SOMBRE, duration: 0.4, ease: "none" }, O)
-    .to(fx, { quartier: 0, duration: 0.45, ease: "none" }, O)
-    .to([...cartes, h], { scotch: 0, duration: 0.3 }, O)
+    .to(fx, { quartier: 0, vie: 0, duration: 0.45, ease: "none" }, O)
+    .to(cadreMur.material, { opacity: 0, duration: 0.2 }, O)
+    .to([...cartes, h], { scotch: 0, curl: 0, duration: 0.3 }, O)
     .to(cam, { x: 0.4, y: 6.4, z: 6.4, lx: 0.4, ly: PY, lz: -0.7, par: 0.35, duration: 1.3, ease: "power3.inOut" }, O)
     .to(fx, { planVis: 1, duration: 0.3 }, O + 0.4)
     .to(fx, { plan: 1, duration: 1.2, ease: "power2.out" }, O + 0.5);
   [...cartes, null].forEach((c, i) => {
     const [x, z] = versPlan(...EPINGLES[i]);
     const HAUT = c ? 0.82 : 1.0;
-    tl.to(c || h, { keyframes: [{ y: 3.2 + i * 0.1, z: 0.5, duration: 0.45, ease: "power2.out" }, { x, z, y: PY + HAUT * 0.46, s: HAUT / (c ? CH : HH), rx: -0.55, ry: 0, rz: 0, duration: 0.55, ease: "bounce.out" }] }, O + 0.25 + i * 0.08);
+    tl.to(c || h, { keyframes: [{ y: 3.0 + i * 0.1, z: 0.5, rz: hasard(-0.3, 0.3), duration: 0.45, ease: "power2.out" }, { x, z, y: PY + HAUT * 0.46, s: HAUT / (c ? CH : HH), rx: -0.55, ry: 0, rz: 0, duration: 0.6, ease: "power3.inOut" }] }, O + 0.25 + i * 0.08);
   });
   tl.to(fx, { toi: 1, duration: 0.3, ease: "back.out(2)" }, O + 1.5)
     .to(fx, { route: 1, duration: 1.0, ease: "power1.inOut" }, O + 1.7)
@@ -475,59 +500,77 @@ function demarrer(json, photoMur) {
   tl.to("#fiche", { opacity: 0, duration: 0.25 }, T.fin - 0.3);
   cache("sortir", T.fin - 0.05);
 
-  // 10 — À TOI : la nuit revient ; les morceaux de la ville forment SCRAP ; la souris les écarte
+  // 10 — À TOI : un mur d'affiches recouvre tout ; on l'arrache (souris ou défilement) et SCRAP apparaît dessous
   const F = T.fin;
-  rideau("#r-nuit", "circle(0% at 50% 50%)", "circle(150% at 50% 50%)", F, 0.8);
-  tl.to(ROOT, { ...ENCRE_CLAIRE, duration: 0.4, ease: "none" }, F + 0.2)
-    .to("#vignette", { opacity: 1, duration: 0.6 }, F)
-    .to(fx, { planVis: 0, toi: 0, cible: 0, duration: 0.5 }, F)
-    .to(fx, { route: 0, duration: 0.5, ease: "power2.in" }, F)
-    .to(cartes, { a: 0, y: "-=1.5", duration: 0.6, stagger: 0.04, ease: "power2.in" }, F)
-    .to(h, { alpha: 0, y: "-=1.5", duration: 0.6, ease: "power2.in" }, F + 0.1)
-    .to(cam, { x: 0, y: 0.3, z: 19, lx: 0, ly: 0.3, lz: 0, par: 0.5, duration: 1.3, ease: "power3.inOut" }, F + 0.1)
-    .to(fx, { logo: 1, duration: 1.4, ease: "none" }, F + 0.3)
-    .to(fx, { repousse: 1, duration: 0.4 }, F + 1.6);
-  montre("fin", F + 1.2);
-  entre(TX.fin, F + 1.25);
-  apparait("#fin-actions", F + 1.5, 0.5);
-  tl.to({}, { duration: 0.01 }, T.FIN);
+  tl.to(fx, { planVis: 0, toi: 0, cible: 0, duration: 0.4 }, F)
+    .to(fx, { route: 0, duration: 0.4, ease: "power2.in" }, F)
+    .to(cartes, { a: 0, y: "-=1.5", duration: 0.5, stagger: 0.03, ease: "power2.in" }, F)
+    .to(h, { alpha: 0, y: "-=1.5", duration: 0.5, ease: "power2.in" }, F + 0.05)
+    .set("#dessous", { visibility: "visible" }, F + 0.1)
+    .fromTo("#dessous", { clipPath: "inset(0% 0% 100% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.6, ease: "power3.inOut" }, F + 0.1)
+    .fromTo("#dessous-logo, #t-fin, #fin-actions", { opacity: 0 }, { opacity: 1, duration: 0.01 }, F + 1.1)
+    .to(ROOT, { "--encre": "#FFFFFF", "--encre-2": "rgba(255,255,255,.78)", duration: 0.3, ease: "none" }, F + 0.3)
+    .to(cam, { x: 0, y: 0, z: 10, lx: 0, ly: 0, lz: 0, par: 0.12, duration: 0.9, ease: "power3.inOut" }, F)
+    .to(fx, { murIn: 1, duration: 1.0, ease: "none" }, F + 0.35)
+    .fromTo(cam, { secousse: 0.6 }, { secousse: 0, duration: 0.6, immediateRender: false }, F + 0.9);
+  montre("fin", F + 1.25);
+  tl.fromTo(".indice-fin", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: "back.out(2)" }, F + 1.3)
+    .to(fx, { dechire: 1, duration: 2.0, ease: "power1.in" }, F + 1.5)
+    .to(".indice-fin", { opacity: 0, duration: 0.3 }, F + 2.4);
+  cache("fin", F + 2.7);
+  tl.fromTo("#dessous-logo span", { scale: 0.86 }, { scale: 1, duration: 1.5, ease: "power2.out" }, F + 1.6)
+    .to({}, { duration: 0.01 }, T.FIN);
 
   /* ─── Le défilement pilote la timeline */
   const st = ScrollTrigger.create({ trigger: histoire, start: "top top", end: "bottom bottom", scrub: REDUIT ? true : 1.1, animation: tl });
   const yDe = (t) => st.start + (t / T.FIN) * (st.end - st.start);
 
-  /* ═════════ Souris : lampe de poche, tourbillon, survol */
+  /* ═════════ Souris : lampe de poche, tourbillon, survol, arrachage */
   const souris = { x: 0, y: 0, sx: 0, sy: 0, px: innerWidth / 2, py: innerHeight / 2 };
-  const lampe = new THREE.Vector2(), rayon = new THREE.Raycaster(), ndc = new THREE.Vector2(), murPlan = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), point = new THREE.Vector3();
+  const lampe = new THREE.Vector2(), rayon = new THREE.Raycaster(), ndc = new THREE.Vector2(), murPlan = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), point = new THREE.Vector3(), pointBrut = new THREE.Vector3();
   const VERS_HEROS = new THREE.Vector2(HEROS_MUR.x, HEROS_MUR.y);
   const curseur = $("#curseur"), curseurTxt = $("#curseur-txt");
   const cX = gsap.quickTo(curseur, "x", { duration: 0.25, ease: "power3" }), cY = gsap.quickTo(curseur, "y", { duration: 0.25, ease: "power3" });
-  let survolDom = null, survolAffiche = null;
-  const enOuverture = () => tl.time() < 0.12 && ouvert;
+  let survolDom = null, survolAffiche = null, ouvert = false;
+  const enOuverture = () => ouvert && tl.time() < 0.12;
+  const enFin = () => tl.time() > T.fin + 1.0;
   addEventListener("pointermove", (e) => {
     souris.x = (e.clientX / innerWidth) * 2 - 1; souris.y = -((e.clientY / innerHeight) * 2 - 1); souris.px = e.clientX; souris.py = e.clientY;
     cX(e.clientX); cY(e.clientY);
     if (vortex.tient) { const dx = e.clientX - vortex.dernierX; vortex.dernierX = e.clientX; vortex.angle += dx * 0.006; vortex.vitesse = dx * 0.35; vortex.bouge += Math.abs(dx); }
+    // à la fin, la souris arrache les affiches sur son passage
+    if (enFin()) {
+      ndc.set(souris.x, souris.y);
+      rayon.setFromCamera(ndc, camera);
+      if (rayon.ray.intersectPlane(murPlan, pointBrut)) {
+        const maintenant = performance.now() / 1000;
+        for (let i = 0; i < N_F; i++) {
+          if (debutF[i] < 1e8) continue;
+          const dx = posF[i][0] - pointBrut.x, dy = posF[i][1] - pointBrut.y;
+          if (dx * dx + dy * dy < 0.75) debutF[i] = maintenant + Math.random() * 0.08;
+        }
+      }
+    }
   });
   addEventListener("pointerdown", (e) => {
     if (!enOuverture() || e.target.closest("a, button")) return;
-    vortex.tient = true; vortex.dernierX = e.clientX; vortex.bouge = 0;
+    vortex.tient = true; vortex.dernierX = e.clientX; vortex.bouge = 0; vortex.cible = survolAffiche;
     curseur.classList.add("tient");
   });
   addEventListener("pointerup", () => {
     if (!vortex.tient) return;
     vortex.tient = false;
     curseur.classList.remove("tient");
-    if (vortex.bouge < 6 && survolAffiche) { // un clic : l'affiche se retourne
-      const p = survolAffiche;
-      gsap.to(p, { flip: Math.round(p.flip) + 1, duration: 1.1, ease: "power3.inOut" });
-    }
+    const p = vortex.cible; // l'affiche sous la souris au moment du clic (le survol est suspendu pendant l'appui)
+    if (vortex.bouge < 6 && p) gsap.to(p, { flip: Math.round(p.flip) + 1, duration: 1.1, ease: "power3.inOut" });
+    vortex.cible = null;
   });
   document.addEventListener("pointerover", (e) => { survolDom = e.target.closest("[data-curseur]"); });
   const majCurseur = () => {
     let txt = "";
     if (survolDom) txt = survolDom.dataset.curseur;
     else if (enOuverture()) txt = vortex.tient ? "Ça tourne" : survolAffiche ? NOMS[survolAffiche.k] || "" : "";
+    else if (enFin() && fx.dechire < 0.9) txt = "Arrache";
     curseur.classList.toggle("actif", !!txt);
     if (txt && curseurTxt.textContent !== txt) curseurTxt.textContent = txt;
   };
@@ -546,7 +589,7 @@ function demarrer(json, photoMur) {
     });
   };
 
-  /* ═════════ Viseur : le cadre suit les quatre coins de l'affiche à l'écran */
+  /* ═════════ Viseur et étiquettes : calés sur les affiches 3D à l'écran */
   const vZone = $(".v-zone"), vCoins = $(".v-coins"), vStatut = $("#v-statut");
   const COINS = [[-HW / 2, HH / 2], [HW / 2, HH / 2], [HW / 2, -HH / 2], [-HW / 2, -HH / 2]].map(([a, b]) => new THREE.Vector3(a, b, 0));
   const LACHE = [[-0.32, -0.2], [0.3, -0.28], [0.36, 0.22], [-0.24, 0.3]];
@@ -566,7 +609,6 @@ function demarrer(json, photoMur) {
     const L = 0.2 * det.lock;
     vCoins.setAttribute("d", det.lock < 0.01 ? "" : P.map((p, i) => { const a = P[(i + 3) % 4], b = P[(i + 1) % 4]; return `M${p[0] + (a[0] - p[0]) * L} ${p[1] + (a[1] - p[1]) * L}L${p[0]} ${p[1]}L${p[0] + (b[0] - p[0]) * L} ${p[1] + (b[1] - p[1]) * L}`; }).join(""));
   };
-  // les étiquettes du constat suivent le coin haut gauche de leur affiche
   const etiquettes = () => {
     ETIQ.forEach((el, i) => {
       const v = fx.etiq[i];
@@ -585,15 +627,12 @@ function demarrer(json, photoMur) {
   const RESSORT = gsap.parseEase("back.out(1.7)"), DOUX = gsap.parseEase("power2.inOut");
   const recul = () => clamp(1.7 / camera.aspect, 1, 1.55);
   let vitesse = 0, dernier = 0;
-  const posTour = new THREE.Vector3();
-  // pose d'une affiche : tourbillon → mur (position + rotation en quaternion, sans saut)
   const poserAffiche = (p, temps) => {
     const a = p.theta + vortex.angle;
     let vx = Math.sin(a) * p.r, vy = p.yv + Math.sin(temps * 0.5 + p.phase) * 0.18, vz = Math.cos(a) * p.r - 2.5;
     const ix = souris.sy * 0.12, iz = -souris.sx * 0.1;
     [vy, vz] = [vy * Math.cos(ix) - vz * Math.sin(ix), vy * Math.sin(ix) + vz * Math.cos(ix)];
     [vx, vy] = [vx * Math.cos(iz) - vy * Math.sin(iz), vx * Math.sin(iz) + vy * Math.cos(iz)];
-    posTour.set(vx, vy, vz);
     const e = DOUX(p.t), m = p.mur;
     p.m.position.set(lerp(vx, m.x, e), lerp(vy, m.y, e), lerp(vz, m.z, e));
     qV.setFromEuler(eul.set(p.rx + Math.sin(temps * 0.4 + p.phase) * 0.1, Math.sin(a) * 0.7, p.rz));
@@ -602,15 +641,13 @@ function demarrer(json, photoMur) {
     if (p.flip) p.m.quaternion.multiply(qF.setFromAxisAngle(AXE_Y, p.flip * Math.PI * 2));
     return e;
   };
-  const demiLargeur = (z) => Math.tan((camera.fov * Math.PI) / 360) * camera.aspect * Math.max(0.5, camera.position.z - z);
+  const scotchsVisibles = (sc, v) => { sc.mat.opacity = v * 0.92; sc.bandes.forEach((b) => { b.scale.x = Math.max(0.001, v); b.visible = v > 0.01; }); };
 
   const rendre = () => {
     const temps = horloge.getElapsedTime(), dt = Math.min(0.05, temps - dernier); dernier = temps;
     const t = tl.time();
     souris.sx = lerp(souris.sx, souris.x, 0.06); souris.sy = lerp(souris.sy, souris.y, 0.06);
     vitesse = lerp(vitesse, clamp(((lenis && lenis.velocity) || 0) * 0.006, -0.45, 0.45), 0.1);
-
-    // le tourbillon tourne (plus vite si on l'a lancé), et ralentit quand les affiches partent au mur
     if (!vortex.tient) { vortex.vitesse = lerp(vortex.vitesse, 0.12, 0.025); vortex.angle += vortex.vitesse * dt * (1 - clamp(t / 0.6, 0, 1)); }
 
     // caméra
@@ -619,6 +656,8 @@ function demarrer(json, photoMur) {
     tmpV.set(cam.x, cam.y, cam.z).sub(tmpL).multiplyScalar(k).add(tmpL);
     tmpV.x += souris.sx * 0.55 * cam.par + (Math.random() - 0.5) * 0.12 * cam.secousse;
     tmpV.y += souris.sy * 0.32 * cam.par + (Math.random() - 0.5) * 0.12 * cam.secousse;
+    // au-dessus du quartier, la caméra dérive doucement, même sans défiler
+    tmpV.x += Math.sin(temps * 0.23) * 2.2 * fx.vie; tmpV.y += Math.cos(temps * 0.17) * 1.4 * fx.vie; tmpV.z += Math.sin(temps * 0.13) * 2.5 * fx.vie;
     camera.position.copy(tmpV);
     camera.lookAt(tmpL);
     camera.updateMatrixWorld();
@@ -628,44 +667,17 @@ function demarrer(json, photoMur) {
     ndc.set(souris.sx, souris.sy);
     rayon.setFromCamera(ndc, camera);
     if (rayon.ray.intersectPlane(murPlan, point)) lampe.set(point.x, point.y);
-    const souris3 = point.clone();
     lampe.lerp(VERS_HEROS, monde.lumAuto);
 
-    // passants et bus (temps réel, seulement la nuit, mur posé)
-    phare.z = lerp(phare.z, 0, 0.08);
-    if (monde.passants > 0.05) {
-      if (temps > prochainPassant) {
-        const libre = passants.filter((p) => !p.actif);
-        if (libre.length) {
-          const p = libre[Math.floor(Math.random() * libre.length)], dir = Math.random() < 0.5 ? 1 : -1, z = 0.9 + Math.random() * 0.8;
-          p.actif = true; p.dir = dir; p.v = 6 + Math.random() * 5;
-          p.m.position.set(camera.position.x - dir * (demiLargeur(z) + p.w), SOL + 2.5, z);
-          p.m.material.uniforms.uMap.value.offset.x = 0;
-          p.m.scale.x = dir;
-        }
-        prochainPassant = temps + 0.9 + Math.random() * 1.8;
-      }
-      if (temps > prochainBus && !bus.actif && Math.abs(t - (T.constat + 1.2)) < 2.4) {
-        bus.actif = true; bus.dir = 1; bus.v = 30;
-        bus.m.position.set(camera.position.x - (demiLargeur(0.6) + 9), SOL + 2.1, 0.6);
-        prochainBus = temps + 6 + Math.random() * 4;
-      }
-    }
-    [...passants, bus].forEach((p) => {
-      if (!p.actif) { p.m.visible = false; return; }
-      p.m.position.x += p.dir * p.v * dt;
-      const lim = demiLargeur(p.m.position.z) + p.w;
-      if (Math.abs(p.m.position.x - camera.position.x) > lim + 1 && Math.sign(p.m.position.x - camera.position.x) === p.dir) p.actif = false;
-      p.m.visible = p.actif;
-      const u = p.m.material.uniforms;
-      u.uAlpha.value = (p.type === "bus" ? 0.92 : 0.8) * monde.passants;
-      u.uFlou.value = p.type === "bus" ? 0.05 : 0.1;
-      if (p.type === "bus") phare.set(p.m.position.x + 9.5, SOL + 2.4, 1.1 * monde.passants);
-    });
-
+    // les phares d'une voiture balaient le mur de temps en temps
+    if (monde.phares > 0.05 && temps > prochainPhare) { phareDebut = temps; prochainPhare = temps + 4 + Math.random() * 4; }
+    const pp = (temps - phareDebut) / 1.4;
+    if (pp >= 0 && pp <= 1) phare.set(camera.position.x - 11 + pp * 22, -1.4, Math.sin(pp * Math.PI) * 0.95 * monde.phares);
+    else phare.z = 0;
     const majNuit = (u, nuit) => { u.uLight.value.copy(lampe); u.uPhare.value.copy(phare); u.uNuit.value = nuit; };
     const um = mur.material.uniforms;
     majNuit(um, monde.nuit); um.uVis.value = monde.mur;
+    mur.visible = monde.mur > 0.002;
 
     // survol des affiches pendant l'ouverture
     survolAffiche = null;
@@ -682,39 +694,40 @@ function demarrer(json, photoMur) {
       const e = poserAffiche(p, temps);
       p.survol = lerp(p.survol, survolAffiche === p ? 1 : 0, 0.15);
       const ap = REDUIT ? 1 : clamp(monde.apparition * 1.6 - p.delai, 0, 1);
-      let s = (ap < 1 ? RESSORT(ap) : 1) * (1 + p.survol * 0.1), alpha = 1;
+      const s = (ap < 1 ? RESSORT(ap) : 1) * (1 + p.survol * 0.1);
+      let alpha = 1;
       if (p !== hp) {
         const c = clamp((monde.chute - p.delai) / 0.55, 0, 1);
         if (c > 0) { p.m.position.y -= c * c * 9; p.m.position.z += c * 1.2; p.m.rotateZ(c * p.tourne); p.m.rotateX(c * 1.1); alpha = 1 - lisse(clamp((c - 0.4) / 0.6, 0, 1)); }
       }
       p.m.scale.setScalar(Math.max(0.0001, s));
       p.m.visible = alpha > 0.002 && s > 0.002;
+      if (!p.m.visible) return;
       const u = p.m.material.uniforms, dist = camera.position.distanceTo(p.m.position);
       u.uTime.value = temps; u.uBend.value = vitesse * (1 - e * 0.7);
       u.uFlou.value = clamp(Math.abs(dist - focale) - 2.2, 0, 6) * 0.7 * (1 - e);
       u.uGris.value = clamp((monde.grisX - p.mur.x) / 1.6, 0, 1) * (p === hp ? 1 - h.couleur : 1);
       tmpV.copy(p.m.position).project(camera);
-      const derriereTitre = Math.abs(tmpV.x) < 0.5 && Math.abs(tmpV.y) < 0.32 ? 0.5 : 0;
+      const derriereTitre = tmpV.x > -1.0 && tmpV.x < 0.25 && Math.abs(tmpV.y) < 0.34 ? 0.5 : 0;
       u.uDim.value = (p === hp ? 0 : monde.dim * e) + Math.min(0.85, clamp((dist - focale) / 6, 0, 0.8) + derriereTitre) * (1 - e);
-      u.uGlow.value = p === hp ? h.glow : 0;
-      u.uGlow.value += p.survol * 0.7;
+      u.uGlow.value = (p === hp ? h.glow : 0) + p.survol * 0.7;
       majNuit(u, monde.nuit * e * (p === hp ? 1 - h.libre : 1));
       u.uAlpha.value = alpha;
     });
 
     // l'héroïne quand elle est libre
+    const uh = heros.material.uniforms;
     if (h.libre > 0.5) {
       heros.position.set(h.x, h.y, h.z);
       heros.rotation.set(h.rx - souris.sy * 0.28 * h.tilt, h.ry + souris.sx * 0.45 * h.tilt, h.rz);
       heros.scale.setScalar(Math.max(0.0001, h.s));
       heros.visible = h.alpha > 0.002;
+      uh.uAlpha.value = h.alpha; uh.uBend.value = t > T.mur && t < T.sortir ? 0 : vitesse * 0.4; uh.uFlou.value = 0; uh.uDim.value = 0; uh.uNuit.value = 0; uh.uGlow.value = 0; uh.uTime.value = temps;
     }
-    const uh = heros.material.uniforms;
     uh.uCurl.value = h.curl; uh.uWave.value = h.wave; uh.uScan.value = h.scan; uh.uScanOn.value = h.scanOn; uh.uLock.value = h.lock;
     uh.uHolo.value = h.holo; uh.uADos.value = h.dos; uh.uFlash.value = h.flash; uh.uMouse.value.set(souris.sx, souris.sy); uh.uBalaye.value = fx.balaye;
-    if (h.libre > 0.5) { uh.uAlpha.value = h.alpha; uh.uBend.value = t > T.mur && t < T.sortir ? 0 : vitesse * 0.4; uh.uFlou.value = 0; uh.uDim.value = 0; uh.uNuit.value = 0; uh.uGlow.value = 0; uh.uTime.value = temps; }
     if (dos.p !== h.dosP) { dos.p = h.dosP; dos.dessiner(h.dosP); }
-    matScotchHeros.opacity = h.scotch * 0.92;
+    scotchsVisibles(scotchHeros, h.scotch);
     const ur = reste.material.uniforms;
     ur.uAlpha.value = fx.reste * monde.mur; majNuit(ur, monde.nuit); ur.uDim.value = monde.dim * 0.6; reste.visible = ur.uAlpha.value > 0.01;
 
@@ -724,18 +737,20 @@ function demarrer(json, photoMur) {
       c.m.position.set(c.x, c.y, c.z); c.m.rotation.set(c.rx, c.ry, c.rz); c.m.scale.setScalar(Math.max(0.0001, c.s));
       c.m.visible = c.a > 0.002;
       const u = c.m.material.uniforms;
-      u.uTime.value = temps; u.uAlpha.value = c.a; u.uBend.value = enMur ? 0 : vitesse * 0.4; u.uWave.value = c.wave; u.uBalaye.value = fx.balaye;
-      c.matScotch.opacity = c.scotch * 0.92;
+      u.uTime.value = temps; u.uAlpha.value = c.a; u.uBend.value = enMur ? 0 : vitesse * 0.4; u.uWave.value = c.wave; u.uCurl.value = c.curl; u.uBalaye.value = fx.balaye;
+      scotchsVisibles(c.scotchs, c.scotch);
     });
     vide.material.opacity = fx.vide; vide.visible = fx.vide > 0.01;
     medaille.position.set(md.x, md.y, md.z); medaille.rotation.set(md.rx, md.ry, 0); medaille.scale.setScalar(Math.max(0.0001, md.s));
     medaille.visible = md.a > 0.01; matsMed.forEach((m) => { m.opacity = md.a; });
 
-    // le quartier, le plan
+    // le quartier
     const umo = mosa.material.uniforms;
-    umo.uQ.value = fx.quartier; umo.uL.value = fx.logo; umo.uTime.value = temps; umo.uRepousse.value = fx.repousse; umo.uSouris.value.copy(souris3);
-    mosa.visible = fx.quartier > 0.001 || fx.logo > 0.001;
-    cadreMur.material.opacity = clamp(fx.quartier * 3 - 1.2, 0, 1); cadreMur.visible = cadreMur.material.opacity > 0.01;
+    umo.uQ.value = fx.quartier; umo.uTime.value = temps; umo.uVie.value = fx.vie;
+    mosa.visible = fx.quartier > 0.001;
+    cadreMur.visible = cadreMur.material.opacity > 0.01;
+
+    // le plan
     plan.material.uniforms.uReveal.value = fx.plan; plan.material.uniforms.uVis.value = fx.planVis;
     plan.visible = fx.planVis > 0.01;
     disque.material.opacity = fx.toi;
@@ -747,11 +762,26 @@ function demarrer(json, photoMur) {
     cibleCadre.material.opacity = fx.cible; cibleCube.material.opacity = fx.cible;
     cibleCube.position.y = 0.85 + Math.sin(temps * 3) * 0.08; cibleCube.rotation.y = temps * 1.5;
     cible.scale.setScalar(Math.max(0.001, fx.cible));
+
+    // le mur final : arraché par le défilement (du centre vers les bords) et par la souris
+    murFin.mesh.visible = fx.murIn > 0.001;
+    if (murFin.mesh.visible) {
+      murFin.mesh.material.uniforms.uIn.value = fx.murIn;
+      const maintenant = performance.now() / 1000;
+      if (t < T.fin + 0.5) debutF.fill(1e9);
+      for (let i = 0; i < N_F; i++) {
+        const auto = clamp((fx.dechire * 1.35 - autoF[i]) / 0.25, 0, 1), main = clamp((maintenant - debutF[i]) / 0.9, 0, 1);
+        kF[i] = Math.max(auto, main);
+      }
+      murFin.attrK.needsUpdate = true;
+    }
+
     poussieres.material.uniforms.uTime.value = temps; poussieres.material.uniforms.uVis.value = monde.poussiere;
     poussieres.material.uniforms.uEchelle.value = renderer.getPixelRatio() * innerHeight / 900;
+    poussieres.visible = monde.poussiere > 0.01;
 
     heros.updateMatrixWorld();
-    affiches.forEach((p) => p.m.updateMatrixWorld());
+    etiquetees.forEach((p) => p.m.updateMatrixWorld());
     viseur();
     etiquettes();
     lentille();
@@ -765,7 +795,6 @@ function demarrer(json, photoMur) {
     camera.updateProjectionMatrix();
     if (ouvert) mesurerTitre();
   };
-  let ouvert = false;
   taille();
   addEventListener("resize", () => { taille(); ScrollTrigger.refresh(); });
 
@@ -784,7 +813,7 @@ function demarrer(json, photoMur) {
       gsap.to(enteteT, { scrambleText: { text: CHAPITRES[i][1], chars: "abcdefghijklmnopqrstuvwxyz", speed: 0.6 }, duration: 0.5, overwrite: true });
     }
     gsap.set(progB, { scaleX: t / T.FIN });
-    const fond = t < T.arrache + 2.0 ? "sombre" : t < T.mur ? "clair" : t < T.sortir ? "rouge" : t < T.fin ? "clair" : "sombre";
+    const fond = t < T.arrache + 2.0 ? "sombre" : t < T.mur ? "clair" : t < T.sortir ? "rouge" : t < T.fin + 0.2 ? "clair" : "rouge";
     if (document.body.dataset.fond !== fond) document.body.dataset.fond = fond;
   };
   $$("[data-aller]").forEach((b) => b.addEventListener("click", (e) => {
@@ -811,7 +840,7 @@ function demarrer(json, photoMur) {
     .to(TX.ville, { yPercent: 0, duration: 1.1, stagger: 0.035, ease: "expo.out" }, 1.0)
     .to(".chap-ville .surtitre, #ville-aide", { opacity: 1, duration: 0.6, stagger: 0.2 }, 1.5)
     .set("#chargeur", { display: "none" });
-  window.__scrap = { tl, st, T, yDe, lenis, vortex, fx, monde, phare, mur, lampe, busObj: bus, passants, camera, bus: () => { prochainBus = 0; }, passant: () => { prochainPassant = 0; } };
+  window.__scrap = { tl, st, T, yDe, lenis, vortex, fx, camera };
 }
 
 /* ═════════ Défilement doux */
