@@ -40,7 +40,7 @@ Déployé sur GitHub Pages par `.github/workflows/pages.yml` à chaque push sur 
 
 ## Vitrine (ordinateur)
 
-Sur ordinateur (souris ou pavé tactile), la même adresse ouvre `site/vitrine/` : **l'histoire d'une affiche** en 3D au défilement (Three.js + GSAP). *Mal de Ojo* flotte dans la ville en morceaux, se colle au mur de nuit, se fait scanner, s'arrache, devient une carte holo, complète une collection, rejoint ton mur et se plante sur la carte du quartier. Sur téléphone et tablette, c'est l'app. `?app` force l'app, `?vitrine` force la vitrine.
+Sur ordinateur (souris ou pavé tactile), la même adresse ouvre `site/vitrine/` : **l'histoire d'une affiche** en 3D au défilement (Three.js + GSAP). *Seb Radix* tourne dans un tourbillon d'affiches, se colle au mur de nuit (passants, voitures, lampe de poche), se fait scanner, s'arrache, devient une carte holo, complète une collection, rejoint ton mur puis le quartier, se plante sur la carte ; à la fin les morceaux forment SCRAP. Texture du mur facultative : `site/vitrine/textures/mur.jpg`. Sur téléphone et tablette, c'est l'app. `?app` force l'app, `?vitrine` force la vitrine.
 
 La première version de la vitrine (scrapbook jouable, pack, affiches vivantes…) est gardée dans `site/vitrine-v1/`.
 

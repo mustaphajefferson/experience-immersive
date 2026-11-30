@@ -1,11 +1,12 @@
 /* SCRAP — vitrine v2 · l'histoire d'une affiche
  * Une seule scène 3D, fixe, pilotée par une timeline au défilement (GSAP ScrollTrigger + Lenis).
- * Le fil rouge : l'affiche « Mal de Ojo ». Elle flotte dans la ville en morceaux, se colle au mur
- * de nuit, se fait scanner, s'arrache, devient une carte holo, complète une collection, rejoint
- * ton mur, se plante sur la carte du quartier, puis reste là, à toi.
- * Le texte vit dans deux couches DOM : derrière la 3D (les géants) et devant (les titres). */
+ * Fil rouge : l'affiche « Seb Radix ». Elle tourne dans un tourbillon d'affiches (qu'on fait tourner
+ * à la souris), se colle au mur de nuit où passent des gens et des bus, se fait scanner, s'arrache
+ * en entier, devient une carte holo, complète une collection, se scotche sur ton mur (qui révèle
+ * le quartier), se plante sur le plan de Belleville. À la fin, les morceaux forment SCRAP.
+ * Le texte vit dans une couche DOM devant la 3D ; aucun texte masqué ne porte d'ombre. */
 import * as THREE from "three";
-import { materielAffiche, materielMur, materielPlan, eclats, textureMur, textureDos, texturePlan, caseVide } from "./gl.js";
+import { materielAffiche, materielMur, materielPlan, materielPassant, poussiere, mosaique, texture, textureMur, dosAnime, texturePlan, textureReste, texturePassant, textureVoiture, textureMedaille, pointsLogo } from "./gl.js";
 
 gsap.registerPlugin(ScrollTrigger, SplitText, ScrambleTextPlugin, CustomEase);
 history.scrollRestoration = "manual";
@@ -15,22 +16,32 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lisse = (t) => t * t * (3 - 2 * t);
 const REDUIT = matchMedia("(prefers-reduced-motion: reduce)").matches;
-let graine = 7;
+let graine = 11;
 const hasard = (a = 0, b = 1) => { graine = (graine * 16807) % 2147483647; return a + ((graine - 1) / 2147483646) * (b - a); };
 CustomEase.create("claque", "M0,0 C0.2,0 0.25,1.25 0.5,1.05 0.7,0.95 0.85,1 1,1");
 
 /* ═════════ Les affiches */
-const HEROS = "maldeojo";
-const COLLECTION = ["alta", "seb", "fiasco", "rose", "viudas", "sonda", "scrt"];
-const MUR_CLES = ["rose", "citylimits", "juicy", "viudas", "skeleton", "flea", "anthem", "habitat", "seb", "white", "scrt", "colectivo", "cuba", "ozkan",
-  "rexclub", "sonda", "presence", "fiasco", "mexico", "osaka", "goodroom", "organik", "alta", "different", "sanbimu", "spirito", "timetable", "kalayaan",
-  "bday", "back2base", "chindi", "loquita", "icesea", "saturday"];
+const HEROS = "seb";
+const COLLECTION = ["alta", "fiasco", "rose", "viudas", "sonda", "scrt", "timetable"];
+const ETIQUETTES = ["rexclub", "sanbimu", "flea", "bday"]; // Concert, Expo, Marché, Fête
+const MUR_CLES = ["citylimits", "juicy", "viudas", "skeleton", "anthem", "habitat", "white", "scrt", "colectivo", "cuba", "ozkan", "rose", "sonda", "presence",
+  "fiasco", "mexico", "osaka", "goodroom", "organik", "alta", "different", "spirito", "timetable", "kalayaan", "back2base", "chindi", "loquita", "icesea",
+  "saturday", "maldeojo"];
+const NOMS = {
+  seb: "Seb Radix — Rank-O", rose: "Rose Frequency", citylimits: "City Limits", juicy: "Juicy — Summer Art Show", viudas: "Viudas Negras", skeleton: "Danse macabre",
+  flea: "Late Edition Flea Market", anthem: "Anthem Night", habitat: "Habitat 67", white: "White Space", scrt: "SCRT Summer Party", colectivo: "Colectivo Mierda",
+  cuba: "Cuba", ozkan: "Emre-Audrey Ozkan", rexclub: "Rex Club", sonda: "Sonda at Sonder", presence: "Presence", fiasco: "Club Fiasco", mexico: "Mexico Energy",
+  osaka: "Osaka Fashion Issue", goodroom: "Good Room", organik: "Organik", alta: "Alta Fidelidad", different: "Different Form", sanbimu: "Sanbimu — Still Life",
+  spirito: "Spirito Cafone", timetable: "Timetable", kalayaan: "Kalayaan", bday: "B-Day Party", back2base: "Back 2 Base", chindi: "Chindi", loquita: "Loquita",
+  icesea: "Ice, Sea, Dead People", saturday: "Saturday Party", maldeojo: "Mal de Ojo",
+};
 const IMG = (k) => `../assets/affiches/${k}.jpg`;
 
-/* ═════════ Les temps du récit (en écrans de défilement) */
-const T = { ville: 0, passes: 1.0, constat: 2.4, sauf: 5.0, scan: 7.0, arrache: 10.0, rarete: 12.6, collection: 15.4, mur: 18.4, sortir: 21.0, fin: 24.4, FIN: 27.2 };
-const CHAPITRES = [["ville", "La ville"], ["constat", "Le constat"], ["sauf", "Le regard"], ["scan", "Le scan"], ["arrache", "Le scrap"], ["rarete", "La rareté"], ["collection", "Collections"], ["mur", "Ton mur"], ["sortir", "Sortir"], ["fin", "À toi"]];
-const ECRAN = 0.9; // hauteur d'un temps, en hauteur d'écran
+/* ═════════ Les temps du récit (en « écrans » de défilement) */
+const T = { ville: 0, passes: 1.0, constat: 2.4, sauf: 5.4, scan: 7.4, arrache: 10.4, rarete: 13.4, collection: 16.2, mur: 19.2, sortir: 23.0, fin: 26.4, FIN: 29.4 };
+const CHAPITRES = [["ville", "La ville", 0], ["constat", "Le constat", 4.6], ["sauf", "Le regard", 6.4], ["scan", "Le scan", 9.7], ["arrache", "Le scrap", 11.0],
+  ["rarete", "La rareté", 15.1], ["collection", "Collections", 19.0], ["mur", "Ton mur", 22.3], ["sortir", "Sortir", 25.9], ["fin", "À toi", 28.9]];
+const ECRAN = 0.9;
 
 /* ═════════ Rendu */
 const canvas = $("#gl");
@@ -38,117 +49,147 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true,
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setClearColor(0x000000, 0);
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 200);
+const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 300);
 const ANISO = renderer.capabilities.getMaxAnisotropy();
 
 /* ═════════ État animé par la timeline */
-const cam = { x: 0, y: 0, z: 12, lx: 0, ly: 0, lz: 0, par: 1, roll: 0 };
-const monde = { nuit: 0, mur: 0, grisX: -30, dim: 0, chute: 0, lumAuto: 0, apparition: 0 };
-const h = { libre: 0, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, s: 1, curl: 0, wave: 0, scan: 0, scanOn: 0, lock: 0, holo: 0, dos: 0, flash: 0, glow: 0, couleur: 0, tilt: 0, spin: 0 };
+const cam = { x: 0, y: 0, z: 14, lx: 0, ly: 0, lz: 0, par: 1, secousse: 0 };
+const monde = { nuit: 0, mur: 0, grisX: -30, dim: 0, chute: 0, lumAuto: 0, apparition: 0, passants: 0, poussiere: 1 };
+const h = { libre: 0, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, s: 1, curl: 0, wave: 0, scan: 0, scanOn: 0, lock: 0, holo: 0, dos: 0, dosP: 0, flash: 0, glow: 0, couleur: 0, tilt: 0, alpha: 1, scotch: 0 };
 const det = { v: 0, d: 0, lock: 0 };
-const fx = { eclats: 0, plan: 0, planVis: 0, route: 0, toi: 0, cible: 0, scotch: 0, caseVide: 0 };
+const fx = { plan: 0, planVis: 0, route: 0, toi: 0, cible: 0, vide: 0, balaye: -99, quartier: 0, logo: 0, repousse: 0, reste: 0, etiq: { 0: 0, 1: 0, 2: 0, 3: 0 } };
+const md = { x: 0, y: 6, z: 1, ry: 0, rx: 0, s: 0.6, a: 0 };
+const vortex = { angle: 0, vitesse: 0.12, tient: false, dernierX: 0, depart: 0, bouge: 0 };
 
 /* ═════════ Chargement */
 const gestion = new THREE.LoadingManager();
 const chargeur = new THREE.TextureLoader(gestion);
 const textures = {};
-const aCharger = [...new Set([HEROS, ...COLLECTION, ...MUR_CLES])];
+const aCharger = [...new Set([HEROS, ...COLLECTION, ...ETIQUETTES, ...MUR_CLES])];
 const compte = { n: 0 };
 gestion.onProgress = (u, fait, total) => gsap.to(compte, { n: (fait / total) * 100, duration: 0.5, overwrite: true, onUpdate: () => {
   $("#chargeur-n").textContent = String(Math.round(compte.n)).padStart(3, "0");
   gsap.set("#chargeur-barre", { scaleX: compte.n / 100 });
 } });
 const charge = new Promise((ok) => { gestion.onLoad = ok; gestion.onError = () => {}; });
-aCharger.forEach((k) => {
-  textures[k] = chargeur.load(IMG(k), (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; });
-});
+aCharger.forEach((k) => { textures[k] = chargeur.load(IMG(k), (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; }); });
+// la vraie texture du mur, si elle a été déposée dans vitrine/textures/mur.jpg
+const murPhoto = new Promise((ok) => new THREE.TextureLoader().load("textures/mur.jpg", (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; t.wrapS = THREE.RepeatWrapping; ok(t); }, undefined, () => ok(null)));
 const ratios = fetch("../assets/affiches/affiches.json").then((r) => r.json()).catch(() => ({}));
-const polices = Promise.race([document.fonts.load("600 40px Inter").then(() => document.fonts.ready), new Promise((r) => setTimeout(r, 2500))]);
-
-Promise.all([charge, ratios, polices]).then(([, json]) => demarrer(json));
+const polices = Promise.race([Promise.all(["600 40px Inter", "800 40px Inter", "500 40px Inter"].map((f) => document.fonts.load(f))).then(() => document.fonts.ready), new Promise((r) => setTimeout(r, 3000))]);
+Promise.all([charge, ratios, polices, murPhoto]).then(([, json, , photo]) => demarrer(json, photo));
 
 /* ═════════════════════════════════════════════════════════════════ */
-function demarrer(json) {
+function demarrer(json, photoMur) {
   const RATIO = (k) => (json[k] && json[k].ratio) || 0.75;
 
   /* ─── Le mur */
-  const mur = new THREE.Mesh(new THREE.PlaneGeometry(44, 11), materielMur(textureMur()));
-  mur.position.set(-1, 0, -0.05);
-  mur.material.uniforms.uMap.value.wrapS = THREE.RepeatWrapping;
+  const mur = new THREE.Mesh(new THREE.PlaneGeometry(46, 11.5), materielMur(photoMur || textureMur()));
+  mur.position.set(-1, -0.2, -0.05);
+  if (photoMur) { const img = photoMur.image; mur.material.uniforms.uRepete.value.set(Math.max(1, (46 / 11.5) / (img.width / img.height)), 1); }
   mur.renderOrder = -1;
   scene.add(mur);
+  const poussieres = poussiere(600);
+  scene.add(poussieres);
 
-  /* ─── Les affiches du mur : un nuage au début, un collage à la fin */
-  const affiches = [];
-  const zoneTitre = (x, y, z) => Math.abs(x / (12 - z)) < 0.42 && Math.abs(y / (12 - z)) < 0.2;
-  const nuage = () => {
-    let x, y, z, i = 0;
-    do { x = hasard(-10, 10); y = hasard(-5.5, 5.5); z = hasard(-9, 7.5); i++; } while ((zoneTitre(x, y, z) || Math.abs(x / (12 - z)) > 0.62) && i < 60);
-    return { x, y, z, rx: hasard(-0.6, 0.6), ry: hasard(-0.9, 0.9), rz: hasard(-0.7, 0.7) };
-  };
-  // le collage : des colonnes serrées, deux ou trois affiches par colonne, qui se chevauchent
+  /* ─── Les affiches : un tourbillon au début, un collage sur le mur ensuite */
   const fentes = [];
-  for (let x = -16.5; x < 15; x += hasard(1.15, 1.5)) {
+  for (let x = -17; x < 15.5; x += hasard(1.15, 1.45)) {
     const n = hasard() < 0.5 ? 2 : 3;
     for (let j = 0; j < n; j++) {
       const y = n === 2 ? (j ? -1.05 : 1.05) + hasard(-0.25, 0.25) : (j - 1) * 2.0 + hasard(-0.2, 0.2);
-      if (x > 1.6 && x < 4.4 && Math.abs(y - 0.15) < 1.6) continue; // la place de l'affiche héros
+      if (x > 1.6 && x < 4.4 && Math.abs(y - 0.15) < 1.6) continue; // la place de l'héroïne
       fentes.push({ x: x + hasard(-0.2, 0.2), y, h: hasard(1.55, 2.05), rz: hasard(-0.06, 0.06) });
     }
   }
-  fentes.forEach((f, i) => {
-    const k = MUR_CLES[i % MUR_CLES.length], r = RATIO(k);
+  // les quatre affiches étiquetées pendant le constat, choisies sur le trajet de la caméra
+  const cibles = [-4.6, -2.7, -0.9, 0.9].map((cx) => {
+    let best = -1, d = 1e9;
+    fentes.forEach((f, i) => { const dd = Math.abs(f.x - cx) + (f.y < -1.3 ? 3 : 0); if (dd < d && !f.cle) { d = dd; best = i; } });
+    fentes[best].cle = ETIQUETTES[[-4.6, -2.7, -0.9, 0.9].indexOf(cx)];
+    return best;
+  });
+  let ki = 0;
+  const N_TOUR = fentes.length + 1;
+  const tour = (i) => ({ theta: (i / N_TOUR) * Math.PI * 2 * 2.3 + hasard(-0.15, 0.15), yv: lerp(-4.0, 4.0, i / N_TOUR) + hasard(-0.3, 0.3), r: hasard(5.6, 7.4), rx: hasard(-0.25, 0.25), rz: hasard(-0.3, 0.3) });
+  const affiches = fentes.map((f, i) => {
+    const k = f.cle || MUR_CLES[ki++ % MUR_CLES.length], r = RATIO(k);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(f.h * r, f.h, 8, 8), materielAffiche(textures[k], f.h * r, f.h));
     scene.add(m);
-    affiches.push({ m, k, t: 0, app: 0, nuage: nuage(), mur: { x: f.x, y: f.y, z: 0.001 + (i % 7) * 0.004, rx: 0, ry: 0, rz: f.rz }, phase: hasard(0, 6.28), delai: hasard(0, 0.45), tourne: hasard(-2, 2) });
+    return { m, k, w: f.h * r, hh: f.h, t: 0, flip: 0, survol: 0, ...tour(i), mur: { x: f.x, y: f.y, z: 0.001 + (i % 7) * 0.004, rz: f.rz }, phase: hasard(0, 6.28), delai: hasard(0, 0.45), tourne: hasard(-2, 2) };
   });
+  const etiquetees = cibles.map((i) => affiches[i]);
 
-  /* ─── L'affiche héros */
+  /* ─── L'héroïne */
   const HH = 2.0, HW = HH * RATIO(HEROS);
-  const heros = new THREE.Mesh(new THREE.PlaneGeometry(HW, HH, 56, 56), materielAffiche(textures[HEROS], HW, HH));
-  heros.material.uniforms.uDos.value = textureDos({ num: "N° 004", titre: "Mal de Ojo", lieu: "Rue Ramponeau, Paris 20e", palier: "Mythique", rang: "4e à l'avoir capturée", date: "17.11.26" });
+  const heros = new THREE.Mesh(new THREE.PlaneGeometry(HW, HH, 64, 64), materielAffiche(textures[HEROS], HW, HH));
+  const dos = dosAnime({ num: "004", titre: "Seb Radix", lieu: "Rue Ramponeau, Paris 20e", palier: "Mythique", rang: "4e à l'avoir capturée", date: "17.11.26" });
+  heros.material.uniforms.uDos.value = dos.texture;
   heros.renderOrder = 5;
   scene.add(heros);
-  const hp = { t: 0, app: 0, nuage: { x: 4.6, y: -2.3, z: 3.5, rx: 0.3, ry: -0.5, rz: 0.25 }, mur: { x: 3, y: 0.15, z: 0.06, rx: 0, ry: 0, rz: -0.02 }, phase: 1 };
+  const hp = { m: heros, k: HEROS, w: HW, hh: HH, t: 0, flip: 0, survol: 0, ...tour(N_TOUR - 1), theta: 0.5, yv: -0.6, r: 6.4, mur: { x: 3, y: 0.15, z: 0.06, rz: -0.02 }, phase: 1, delai: 0.2 };
   const HEROS_MUR = hp.mur;
+  // ce qui reste sur le mur après l'arrachage
+  const reste = new THREE.Mesh(new THREE.PlaneGeometry(HW, HH), materielAffiche(textureReste(textures[HEROS].image, RATIO(HEROS)), HW, HH));
+  reste.material.uniforms.uAlphaTex.value = 1;
+  reste.position.set(HEROS_MUR.x, HEROS_MUR.y, 0.03);
+  reste.rotation.z = HEROS_MUR.rz;
+  scene.add(reste);
 
-  /* ─── La collection Concerts (7 cartes) + leurs places : grille, mur, carte */
+  /* ─── La collection Concerts (7 cartes) */
   const CH = 1.75;
-  // la grille de la collection occupe la droite ; le titre et le compteur restent à gauche
   const GRILLE = [[-2.4, 0.75], [-0.8, 0.75], [0.8, 0.75], [2.4, 0.75], [-2.4, -1.35], [-0.8, -1.35], [0.8, -1.35], [2.4, -1.35]].map(([x, y]) => [x + 1.95, y]);
-  // le mur perso laisse le coin bas gauche au texte
   const MURPERSO = [[-3.5, 1.55, -0.1, 0.92], [-1.55, 1.75, 0.07, 0.88], [0.45, 1.45, -0.05, 0.95], [2.5, 1.7, 0.09, 0.9], [4.35, 1.3, -0.07, 0.92], [1.3, -0.75, 0.08, 0.95], [4.4, -0.95, -0.06, 0.9], [2.85, -0.85, -0.04, 1.08]];
+  const matsScotch = [];
+  const scotcher = (m, w, hh) => {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xEDE3C8, transparent: true, opacity: 0, depthWrite: false });
+    matsScotch.push(mat);
+    [[-w * 0.3, hh * 0.5, 0.5], [w * 0.32, -hh * 0.5, -0.45]].forEach(([x, y, r]) => {
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.16), mat);
+      s.position.set(x, y, 0.035); s.rotation.z = r + hasard(-0.15, 0.15); s.renderOrder = 6; m.add(s);
+    });
+    return mat;
+  };
+  const cartes = COLLECTION.map((k, i) => {
+    const r = RATIO(k), m = new THREE.Mesh(new THREE.PlaneGeometry(CH * r, CH, 12, 12), materielAffiche(textures[k], CH * r, CH));
+    m.material.uniforms.uAlpha.value = 0;
+    scene.add(m);
+    const c = { m, k, x: hasard(11, 16), y: hasard(-6, 6), z: hasard(-4, 3), rx: hasard(-1.5, 1.5), ry: hasard(-1.5, 1.5), rz: hasard(-1, 1), s: 1, a: 0, wave: 0, scotch: 0, i };
+    c.matScotch = scotcher(m, CH * r, CH);
+    return c;
+  });
+  const matScotchHeros = scotcher(heros, HW, HH);
+  // la case vide, en pointillé
+  const vide = (() => {
+    const w = CH * 0.72, hh = CH, pts = [[-w / 2, -hh / 2], [w / 2, -hh / 2], [w / 2, hh / 2], [-w / 2, hh / 2], [-w / 2, -hh / 2]].map(([a, b]) => new THREE.Vector3(a, b, 0));
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: 0x111111, dashSize: 0.08, gapSize: 0.06, transparent: true, opacity: 0 }));
+    l.computeLineDistances(); l.position.set(GRILLE[7][0], GRILLE[7][1], 0); scene.add(l); return l;
+  })();
+  // la médaille de la collection complète
+  const medaille = new THREE.Group();
+  const texMed = textureMedaille();
+  const matsMed = [new THREE.MeshBasicMaterial({ color: 0x9a0000, transparent: true }), new THREE.MeshBasicMaterial({ map: texMed, transparent: true }), new THREE.MeshBasicMaterial({ map: texMed, transparent: true })];
+  const piece = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.1, 72).rotateX(Math.PI / 2), matsMed);
+  piece.rotation.z = Math.PI / 2;
+  medaille.add(piece);
+  medaille.renderOrder = 8;
+  scene.add(medaille);
+
+  /* ─── Passants et bus, la nuit */
+  const SOL = -3.6; // le trottoir : les passants coupés à mi-cuisse, les voitures en bas de l'image
+  const passants = [0, 1, 2, 3].map((v) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 5.0), materielPassant(texturePassant(v)));
+    m.visible = false; m.renderOrder = 9; scene.add(m);
+    return { m, type: "pieton", actif: false, v: 0, w: 2.1 };
+  });
+  const bus = (() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(15.75, 4.2), materielPassant(textureVoiture())); m.visible = false; m.renderOrder = 9; scene.add(m); return { m, type: "bus", actif: false, v: 0, w: 15.75 }; })();
+  let prochainPassant = 0, prochainBus = 0;
+  const phare = new THREE.Vector3(0, 0, 0);
+
+  /* ─── Le plan du quartier, toi, la cible, le chemin */
   const PW = 14, PD = 14 * (780 / 1000), PY = -1.6;
   const versPlan = (px, py) => [(px / 1000 - 0.5) * PW, (py / 780 - 0.5) * PD];
   const EPINGLES = [[310, 300], [880, 220], [372, 520], [690, 470], [905, 560], [250, 420], [800, 680], [470, 330]];
-  const cartes = COLLECTION.map((k, i) => {
-    const r = RATIO(k), m = new THREE.Mesh(new THREE.PlaneGeometry(CH * r, CH, 10, 10), materielAffiche(textures[k], CH * r, CH));
-    m.material.uniforms.uAlpha.value = 0;
-    scene.add(m);
-    const a = hasard(0, 6.28);
-    return { m, k, x: Math.cos(a) * 11, y: Math.sin(a) * 7, z: hasard(-6, 3), rx: hasard(-1.5, 1.5), ry: hasard(-1.5, 1.5), rz: hasard(-1, 1), s: 1, a: 0, i };
-  });
-
-  /* ─── Scotchs (sur le mur perso) */
-  const matScotch = new THREE.MeshBasicMaterial({ color: 0xE9DFC4, transparent: true, opacity: 0, depthWrite: false });
-  const scotcher = (m, w, hh) => {
-    [[-w * 0.32, hh * 0.5, 0.5], [w * 0.3, -hh * 0.5, -0.4]].forEach(([x, y, r]) => {
-      const s = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.15), matScotch);
-      s.position.set(x, y, 0.01); s.rotation.z = r + hasard(-0.15, 0.15); m.add(s);
-    });
-  };
-  cartes.forEach((c) => scotcher(c.m, CH * RATIO(c.k), CH));
-  scotcher(heros, HW, HH);
-
-  /* ─── Case vide, éclats */
-  const vide = caseVide(CH * 0.76, CH);
-  vide.position.set(GRILLE[7][0], GRILLE[7][1], 0);
-  scene.add(vide);
-  const burst = eclats(160);
-  burst.position.set(GRILLE[7][0], GRILLE[7][1], 0.2);
-  scene.add(burst);
-
-  /* ─── Le plan du quartier, toi, la cible, le chemin */
   const plan = new THREE.Mesh(new THREE.PlaneGeometry(PW, PD), materielPlan(texturePlan()));
   plan.rotation.x = -Math.PI / 2; plan.position.y = PY;
   plan.material.uniforms.uCentre.value.set(0.3, 1 - 470 / 780);
@@ -162,31 +203,70 @@ function demarrer(json) {
   toi.position.set(tx, PY + 0.01, tz);
   scene.add(toi);
   const route = [[300, 470], [362, 462], [395, 410], [412, 360], [418, 338], [455, 330], [478, 292], [510, 266], [560, 254], [600, 248], [600, 232]].map(([a, b]) => { const [x, z] = versPlan(a, b); return new THREE.Vector3(x, PY + 0.03, z); });
-  const courbe = new THREE.CatmullRomCurve3(route, false, "catmullrom", 0.2);
-  const tube = new THREE.Mesh(new THREE.TubeGeometry(courbe, 240, 0.04, 8), new THREE.MeshBasicMaterial({ color: 0xff0000 }));
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(route, false, "catmullrom", 0.2), 240, 0.04, 8), new THREE.MeshBasicMaterial({ color: 0xff0000 }));
   const TUBE_N = tube.geometry.index.count;
   tube.geometry.setDrawRange(0, 0);
   scene.add(tube);
   const [cx, cz] = versPlan(600, 205);
   const cible = new THREE.Group();
-  const cibleCadre = caseVide(0.42, 0.56);
-  cibleCadre.material.color.set(0xff0000);
-  cibleCadre.position.y = 0.28;
+  const cibleCadre = (() => {
+    const w = 0.42, hh = 0.56, pts = [[-w / 2, 0], [w / 2, 0], [w / 2, hh], [-w / 2, hh], [-w / 2, 0]].map(([a, b]) => new THREE.Vector3(a, b, 0));
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: 0xff0000, dashSize: 0.05, gapSize: 0.04, transparent: true, opacity: 0 }));
+    l.computeLineDistances(); return l;
+  })();
   const cibleCube = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), new THREE.MeshBasicMaterial({ color: 0xff0000, transparent: true, opacity: 0 }));
   cibleCube.position.y = 0.8;
   cible.add(cibleCadre, cibleCube);
   cible.position.set(cx, PY, cz);
   scene.add(cible);
 
+  /* ─── La mosaïque : les murs du quartier, puis le logo SCRAP */
+  const cles = aCharger.filter((k) => textures[k].image);
+  const atlasC = document.createElement("canvas"); atlasC.width = atlasC.height = 2048;
+  const ax = atlasC.getContext("2d"), CELL = 2048 / 6;
+  const cellules = cles.slice(0, 36).map((k, i) => {
+    const img = textures[k].image, r = RATIO(k), hgt = CELL - 8, wid = Math.min(CELL - 8, hgt * r);
+    const x0 = (i % 6) * CELL + (CELL - wid) / 2, y0 = Math.floor(i / 6) * CELL + 4;
+    ax.drawImage(img, x0, y0, wid, hgt);
+    return { cell: [x0 / 2048, 1 - (y0 + hgt) / 2048, wid / 2048, hgt / 2048], ratio: wid / hgt };
+  });
+  const atlas = texture(atlasC);
+  const logo = pointsLogo(10);
+  const xs = logo.pts.map((p) => p.x), ys = logo.pts.map((p) => p.y);
+  const bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys);
+  const LW = 14, ech = LW / (bx1 - bx0), LOGO_Y = 1.7;
+  const blocs = [];
+  for (let by = -5; by <= 5; by++) for (let bx = -7; bx <= 7; bx++) if (bx || by) blocs.push([bx * 10.2 + (by % 2) * 2.5, by * 5.9]);
+  const distMax = Math.hypot(7 * 10.2, 5 * 5.9);
+  const donnees = logo.pts.map((p, i) => {
+    const c = cellules[Math.floor(hasard(0, cellules.length))];
+    const b = blocs[Math.floor(i / 8)], j = i % 8;
+    const q = b ? [b[0] + (MURPERSO[j % 8][0] + hasard(-0.4, 0.4)) * 1.05, b[1] + MURPERSO[j % 8][1] * 1.05 + hasard(-0.3, 0.3), hasard(0, 0.2)] : [0, 0, -50];
+    return {
+      aQ: q, aL: [(p.x - (bx0 + bx1) / 2) * ech, -(p.y - (by0 + by1) / 2) * ech + LOGO_Y, hasard(-0.15, 0.15)],
+      aD: [hasard(-34, 34), hasard(-20, 20), hasard(-40, 10)],
+      aRot: [hasard(-0.14, 0.14), hasard(-0.45, 0.45)], aEch: [b ? hasard(1.55, 1.9) : 0, 0.3 + hasard(0, 0.08)],
+      aDel: [b ? (Math.hypot(b[0], b[1]) / distMax) * 0.6 + hasard(0, 0.06) : 0, ((p.x - bx0) / (bx1 - bx0)) * 0.45 + hasard(0, 0.15)],
+      aCell: c.cell, aRatio: c.ratio, aRouge: p.rouge,
+    };
+  });
+  const mosa = mosaique(atlas, donnees);
+  scene.add(mosa);
+  // un cadre blanc autour de ton mur, pour le retrouver parmi les autres
+  const cadreMur = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-4.7, -2.2], [5.4, -2.2], [5.4, 2.95], [-4.7, 2.95]].map(([a, b]) => new THREE.Vector3(a, b, 0.4))), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 }));
+  scene.add(cadreMur);
+
   /* ═════════ Les textes */
   const lignes = (el) => new SplitText(el, { type: "lines", mask: "lines", linesClass: "ligne-int" }).lines;
   const lettres = (el) => new SplitText($$(".ligne", el), { type: "chars", charsClass: "lettre" }).chars;
   const TX = {
-    ville: lettres($("#t-ville")), passes: lignes($("#t-passes")), plus: lignes($("#t-plus")), mots: $$("#t-mots span"),
-    sauf: lettres($("#t-sauf")), oeil: lignes($("#t-oeil")), arrache: lettres($("#t-arrache")), atoi: lignes($("#t-atoi")),
-    rarete: lignes($("#t-rarete")), collection: lignes($("#t-collection")), mur: lignes($("#t-mur")), sortir: lignes($("#t-sortir")), fin: lignes($("#t-fin")),
+    ville: lettres($("#t-ville")), passes: lignes($("#t-passes")), plus: lignes($("#t-plus")), sauf: lettres($("#t-sauf")), oeil: lignes($("#t-oeil")),
+    arrache: lettres($("#t-arrache")), arracheSous: lignes($("#t-arrache-sous")), rarete: lignes($("#t-rarete")), collection: lignes($("#t-collection")),
+    mur: lignes($("#t-mur")), murSous: lignes($("#t-mur-sous")), quartier: lettres($("#t-quartier")), quartierSous: lignes($("#t-quartier-sous")),
+    sortir: lignes($("#t-sortir")), fin: lignes($("#t-fin")),
   };
   const sec = (n) => $(`.chap[data-chap="${n}"]`);
+  const ETIQ = $$("#etiquettes .etiquette");
 
   /* ═════════ Sommaire */
   const sommaire = $("#sommaire");
@@ -198,223 +278,286 @@ function demarrer(json) {
   histoire.style.height = `${(T.FIN * ECRAN + 1) * 100}vh`;
   const tl = gsap.timeline({ paused: true, defaults: { ease: "power2.inOut" } });
   const ROOT = document.documentElement;
-  const ENCRE_CLAIRE = { "--encre": "#F2F1EC", "--encre-2": "rgba(242,241,236,.55)" };
-  const ENCRE_SOMBRE = { "--encre": "#111111", "--encre-2": "rgba(17,17,17,.55)" };
-  const montre = (n, t) => tl.set(sec(n), { visibility: "visible" }, t);
-  const cache = (n, t) => tl.set(sec(n), { visibility: "hidden" }, t);
-  const entre = (els, t, d = 0.55, st = 0.07) => tl.fromTo(els, { yPercent: 115 }, { yPercent: 0, duration: d, stagger: st, ease: "power3.out", immediateRender: false }, t);
-  const sort = (els, t, d = 0.4, st = 0.04) => tl.to(els, { yPercent: -115, duration: d, stagger: st, ease: "power2.in" }, t);
-  // les fonds changent par rideaux : un cercle qui s'ouvre, un mur qui monte…
+  const ENCRE_CLAIRE = { "--encre": "#F2F1EC", "--encre-2": "rgba(242,241,236,.6)" };
+  const ENCRE_SOMBRE = { "--encre": "#111111", "--encre-2": "rgba(17,17,17,.6)" };
+  const montre = (n, t) => tl.fromTo(sec(n), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.2, ease: "none", immediateRender: false }, t);
+  const cache = (n, t) => tl.to(sec(n), { autoAlpha: 0, duration: 0.2, ease: "none" }, t);
+  const entre = (els, t, d = 0.55, st = 0.07) => tl.fromTo(els, { yPercent: 118 }, { yPercent: 0, duration: d, stagger: st, ease: "power3.out", immediateRender: false }, t);
+  const sort = (els, t, d = 0.35, st = 0.04) => tl.to(els, { yPercent: -118, duration: d, stagger: st, ease: "power2.in" }, t);
+  const apparait = (sel, t, d = 0.4) => tl.fromTo(sel, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: d, stagger: 0.08, ease: "power3.out", immediateRender: false }, t);
   const rideau = (id, de, vers, t, d = 0.8) => tl.set(id, { visibility: "visible" }, t)
     .fromTo(id, { clipPath: de }, { clipPath: vers, duration: d, ease: "power3.inOut", immediateRender: false }, t);
 
-  // 01 — LA VILLE : le nuage d'affiches se colle au mur
-  tl.set(sec("ville"), { visibility: "visible" }, 0)
-    .to(TX.ville, { yPercent: -115, duration: 0.45, stagger: 0.012, ease: "power2.in" }, 0.2)
-    .to(".chap-ville .surtitre, .chap-ville .sous", { opacity: 0, duration: 0.3 }, 0.2)
-    .set(sec("ville"), { visibility: "hidden" }, 0.7)
-    .to(affiches, { t: 1, duration: 1.0, stagger: { each: 0.025, from: "random" }, ease: "power3.inOut" }, 0.3)
-    .to(hp, { t: 1, duration: 1.0, ease: "power3.inOut" }, 0.9)
-    .to(cam, { x: -5.2, y: 0, z: 7.4, lx: -5.2, ly: 0, lz: 0, duration: 1.9, ease: "power2.inOut" }, 0.35)
+  // 01 — LA VILLE : le tourbillon se pose sur le mur, la nuit tombe
+  tl.to(TX.ville, { yPercent: -118, duration: 0.4, stagger: 0.01, ease: "power2.in" }, 0.12)
+    .to(".chap-ville .surtitre, #ville-aide", { opacity: 0, duration: 0.25 }, 0.12)
+    .to(sec("ville"), { autoAlpha: 0, duration: 0.15, ease: "none" }, 0.55)
+    .to(affiches, { t: 1, duration: 1.0, stagger: { each: 0.022, from: "random" }, ease: "power3.inOut" }, 0.25)
+    .to(hp, { t: 1, duration: 1.0, ease: "power3.inOut" }, 0.8)
+    .to(cam, { x: -5.2, y: 0, z: 7.4, lx: -5.2, ly: 0, lz: 0, duration: 2.0, ease: "power2.inOut" }, 0.3)
     .to(monde, { mur: 1, duration: 0.8, ease: "none" }, 0.9)
-    .to(monde, { nuit: 1, duration: 1.2, ease: "none" }, 0.8);
-  montre("passes", T.passes + 0.3);
-  entre(TX.passes, T.passes + 0.3, 0.6, 0.08);
-  sort(TX.passes, T.constat + 0.15);
-  cache("passes", T.constat + 0.65);
+    .to(monde, { nuit: 1, duration: 1.2, ease: "none" }, 0.8)
+    .to(monde, { passants: 1, duration: 0.4, ease: "none" }, 1.8);
+  montre("passes", T.passes + 0.2);
+  entre(TX.passes, T.passes + 0.25, 0.6, 0.08);
+  sort(TX.passes, T.constat - 0.15);
+  cache("passes", T.constat + 0.15);
 
-  // 02 — LE CONSTAT : travelling le long du mur, les affiches perdent leur couleur
-  tl.to(cam, { x: 1.2, z: 6.9, lx: 1.4, duration: 2.6, ease: "sine.inOut" }, T.constat)
-    .to(monde, { nuit: 0.74, duration: 0.6, ease: "none" }, T.constat)
-    .to(monde, { grisX: 16, duration: 2.3, ease: "none" }, T.constat + 0.2);
-  montre("constat", T.constat + 0.3);
-  tl.fromTo(TX.mots, { yPercent: 120, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.35, stagger: 0.28, ease: "back.out(2)", immediateRender: false }, T.constat + 0.35);
-  entre(TX.plus, T.constat + 1.55, 0.6);
-  tl.to(TX.mots, { opacity: 0.25, duration: 0.3, stagger: 0.03 }, T.constat + 1.65);
-  sort(TX.plus, T.sauf - 0.25);
-  tl.to(TX.mots, { yPercent: -120, opacity: 0, duration: 0.3, stagger: 0.03, ease: "power2.in" }, T.sauf - 0.3);
-  cache("constat", T.sauf + 0.2);
+  // 02 — LE CONSTAT : travelling le long du mur ; des étiquettes discrètes, puis tout devient gris
+  tl.to(cam, { x: 1.2, z: 6.9, lx: 1.4, duration: 3.0, ease: "sine.inOut" }, T.constat)
+    .to(monde, { nuit: 0.72, duration: 0.6, ease: "none" }, T.constat)
+    .to(monde, { grisX: 16, duration: 2.2, ease: "none" }, T.constat + 0.6);
+  [0, 1, 2, 3].forEach((i) => {
+    tl.to(fx.etiq, { [i]: 1, duration: 0.25, ease: "back.out(2)" }, T.constat + 0.15 + i * 0.38)
+      .to(fx.etiq, { [i]: 0, duration: 0.2, ease: "power2.in" }, T.constat + 1.55 + i * 0.04);
+  });
+  montre("constat", T.constat + 1.6);
+  entre(TX.plus, T.constat + 1.65, 0.6);
+  sort(TX.plus, T.sauf - 0.3);
+  cache("constat", T.sauf - 0.05);
 
-  // 03 — SAUF UNE : la seule affiche qui garde ses couleurs, et la lumière qui va vers elle
-  tl.to(h, { couleur: 1, duration: 0.6, ease: "power2.out" }, T.sauf)
+  // 03 — SAUF UNE : la seule qui garde ses couleurs ; la lumière va vers elle
+  tl.to(monde, { passants: 0, duration: 0.3, ease: "none" }, T.sauf - 0.1)
+    .to(h, { couleur: 1, duration: 0.6, ease: "power2.out" }, T.sauf)
     .to(h, { glow: 1, duration: 0.3, ease: "power2.out" }, T.sauf + 0.1)
     .to(h, { glow: 0.25, duration: 0.6 }, T.sauf + 0.45)
     .to(monde, { dim: 0.6, lumAuto: 1, duration: 0.9 }, T.sauf)
-    .to(cam, { x: 1.5, y: 0.1, z: 5.6, lx: 2.25, ly: 0.12, duration: 1.8, ease: "power3.inOut" }, T.sauf + 0.1);
-  montre("sauf", T.sauf + 0.2);
-  tl.fromTo(TX.sauf, { yPercent: 115 }, { yPercent: 0, duration: 0.6, stagger: 0.04, ease: "expo.out", immediateRender: false }, T.sauf + 0.2);
+    .to(cam, { x: 1.5, y: 0.1, z: 5.6, lx: 2.25, ly: 0.12, duration: 1.7, ease: "power3.inOut" }, T.sauf + 0.1);
+  montre("sauf", T.sauf + 0.15);
+  tl.fromTo(TX.sauf, { yPercent: 118 }, { yPercent: 0, duration: 0.55, stagger: 0.035, ease: "expo.out", immediateRender: false }, T.sauf + 0.2);
   entre(TX.oeil, T.sauf + 0.6);
-  tl.to(TX.sauf, { yPercent: -115, duration: 0.4, stagger: 0.02, ease: "power2.in" }, T.scan - 0.35);
-  sort(TX.oeil, T.scan - 0.35);
-  cache("sauf", T.scan + 0.1);
+  tl.to(TX.sauf, { yPercent: -118, duration: 0.35, stagger: 0.015, ease: "power2.in" }, T.scan - 0.4);
+  sort(TX.oeil, T.scan - 0.4);
+  cache("sauf", T.scan - 0.05);
 
-  // 04 — LE SCAN : le viseur cherche les bords, la grille descend, ça se verrouille, flash
-  tl.to(cam, { x: 1.9, y: 0.05, z: 4.3, lx: 3, ly: 0.15, par: 0.25, duration: 1.1, ease: "power3.inOut" }, T.scan)
-    .to(monde, { dim: 0.78, duration: 0.6 }, T.scan)
-    .to(h, { glow: 0, duration: 0.3 }, T.scan)
-    .set("#viseur", { visibility: "visible" }, T.scan + 0.15)
-    .fromTo(".viseur-cadre i, .viseur-haut, .viseur-tiers", { opacity: 0, scale: 1.08 }, { opacity: 1, scale: 1, duration: 0.35, stagger: 0.03, ease: "power3.out", immediateRender: false }, T.scan + 0.15)
-    .to(det, { v: 1, duration: 0.2 }, T.scan + 0.4)
-    .to(det, { d: 1, duration: 1.2, ease: "none" }, T.scan + 0.4)
-    .to(h, { scanOn: 1, duration: 0.15 }, T.scan + 0.6)
-    .to(h, { scan: 1, duration: 1.1, ease: "none" }, T.scan + 0.6)
-    .to(det, { lock: 1, duration: 0.3, ease: "back.out(2)" }, T.scan + 1.6)
-    .to(h, { lock: 1, duration: 0.2 }, T.scan + 1.7)
-    .to("#flash", { opacity: 1, duration: 0.05, ease: "none" }, T.scan + 2.0)
-    .to(h, { flash: 1, duration: 0.05, ease: "none" }, T.scan + 2.0)
-    .to("#flash", { opacity: 0, duration: 0.45, ease: "power2.out" }, T.scan + 2.05)
-    .to(h, { flash: 0, scanOn: 0, lock: 0, duration: 0.4, ease: "power2.out" }, T.scan + 2.05)
-    .to(det, { v: 0, duration: 0.2 }, T.scan + 2.05)
-    .to(".viseur-resultat", { opacity: 1, duration: 0.2 }, T.scan + 2.1)
-    .fromTo("#v-num", { scrambleText: { text: "N° ???", chars: "0123456789" } }, { scrambleText: { text: "N° 004", chars: "0123456789" }, duration: 0.45, ease: "none", immediateRender: false }, T.scan + 2.1)
-    .to(".viseur-cadre i, .viseur-haut, .viseur-tiers, .viseur-resultat", { opacity: 0, duration: 0.3 }, T.arrache - 0.3)
-    .set("#viseur", { visibility: "hidden" }, T.arrache);
+  // 04 — LE SCAN
+  const S = T.scan;
+  tl.to(cam, { x: 1.9, y: 0.05, z: 4.3, lx: 3, ly: 0.15, par: 0.25, duration: 1.1, ease: "power3.inOut" }, S)
+    .to(monde, { dim: 0.78, duration: 0.6 }, S)
+    .to(h, { glow: 0, duration: 0.3 }, S)
+    .set("#viseur", { visibility: "visible" }, S + 0.15)
+    .fromTo(".viseur-cadre i, .viseur-haut, .viseur-tiers", { opacity: 0, scale: 1.08 }, { opacity: 1, scale: 1, duration: 0.35, stagger: 0.03, ease: "power3.out", immediateRender: false }, S + 0.15)
+    .to(det, { v: 1, duration: 0.2 }, S + 0.4)
+    .to(det, { d: 1, duration: 1.2, ease: "none" }, S + 0.4)
+    .to(h, { scanOn: 1, duration: 0.15 }, S + 0.6)
+    .to(h, { scan: 1, duration: 1.1, ease: "none" }, S + 0.6)
+    .to(det, { lock: 1, duration: 0.3, ease: "back.out(2)" }, S + 1.6)
+    .to(h, { lock: 1, duration: 0.2 }, S + 1.7)
+    .to("#flash", { opacity: 1, duration: 0.05, ease: "none" }, S + 2.0)
+    .to(h, { flash: 1, duration: 0.05, ease: "none" }, S + 2.0)
+    .to("#flash", { opacity: 0, duration: 0.45, ease: "power2.out" }, S + 2.05)
+    .to(h, { flash: 0, scanOn: 0, lock: 0, duration: 0.4, ease: "power2.out" }, S + 2.05)
+    .to(det, { v: 0, duration: 0.2 }, S + 2.05)
+    .to(".viseur-resultat", { opacity: 1, duration: 0.2 }, S + 2.1)
+    .fromTo("#v-num", { scrambleText: { text: "N° ???", chars: "0123456789" } }, { scrambleText: { text: "N° 004", chars: "0123456789" }, duration: 0.45, ease: "none", immediateRender: false }, S + 2.1)
+    .to(".viseur-cadre i, .viseur-haut, .viseur-tiers, .viseur-resultat", { opacity: 0, duration: 0.3 }, T.arrache - 0.35)
+    .set("#viseur", { visibility: "hidden" }, T.arrache - 0.04);
 
-  // 05 — ARRACHE : le papier se décolle, le mur tombe dans le noir, le fond devient papier
-  montre("arrache", T.arrache);
-  tl.fromTo(TX.arrache, { yPercent: 115 }, { yPercent: 0, duration: 0.45, stagger: 0.03, ease: "expo.out", immediateRender: false }, T.arrache)
-    .to(TX.arrache, { yPercent: -115, duration: 0.35, stagger: 0.015, ease: "power2.in" }, T.arrache + 0.75)
-    .to(h, { curl: 0.58, wave: 0.3, duration: 0.85, ease: "power1.inOut" }, T.arrache + 0.02)
-    .to(cam, { x: 2.1, y: 0.2, z: 5.4, lx: 2.6, ly: 0.3, duration: 0.9 }, T.arrache)
-    .set(h, { libre: 1, ...HEROS_MUR, s: 1 }, T.arrache + 0.85)
-    .to(h, { x: 2.3, y: 0.7, z: 1.9, rx: -0.45, ry: 0.7, rz: 0.35, curl: 0, wave: 1, duration: 0.9, ease: "power2.out" }, T.arrache + 0.85)
-    .to(monde, { chute: 1, duration: 1.5, ease: "none" }, T.arrache + 0.9)
-    .to(monde, { mur: 0, nuit: 0, dim: 0, duration: 0.8, ease: "none" }, T.arrache + 1.0);
-  cache("arrache", T.arrache + 1.25);
-  rideau("#r-papier", "circle(0% at 62% 42%)", "circle(150% at 62% 42%)", T.arrache + 1.05, 0.9);
-  tl.to(ROOT, { ...ENCRE_SOMBRE, duration: 0.5, ease: "none" }, T.arrache + 1.3)
-    .to("#vignette", { opacity: 0, duration: 0.8 }, T.arrache + 1.1)
-    .to(cam, { x: 0, y: 0, z: 6, lx: 0, ly: 0, lz: 0, par: 0.5, duration: 1.4, ease: "power3.inOut" }, T.arrache + 1.2)
-    .to(h, { x: 1.55, y: 0.1, z: 0, rx: 0, ry: -0.25, rz: 0.04, s: 1.2, wave: 0.15, duration: 1.4, ease: "power3.inOut" }, T.arrache + 1.75);
-  montre("atoi", T.arrache + 1.6);
-  entre(TX.atoi, T.arrache + 1.65);
-  sort(TX.atoi, T.rarete + 0.05);
-  cache("atoi", T.rarete + 0.5);
+  // 05 — ARRACHE : le papier se décolle en entier depuis le coin, les autres tombent, le fond s'ouvre en blanc
+  const A = T.arrache;
+  montre("arrache", A);
+  tl.fromTo(TX.arrache, { yPercent: 118 }, { yPercent: 0, duration: 0.45, stagger: 0.03, ease: "expo.out", immediateRender: false }, A + 0.05);
+  entre(TX.arracheSous, A + 0.35);
+  tl.to(TX.arrache, { yPercent: -150, rotation: () => hasard(-25, 25), duration: 0.4, stagger: 0.02, ease: "power2.in" }, A + 1.25);
+  sort(TX.arracheSous, A + 1.25);
+  cache("arrache", A + 1.55);
+  tl.to(cam, { x: 0.2, y: 0.5, z: 5.2, lx: 1.75, ly: 0.15, par: 0.4, duration: 1.0 }, A)
+    .to(fx, { reste: 1, duration: 0.2, ease: "none" }, A + 0.12)
+    .to(h, { curl: 0.78, wave: 0.15, duration: 1.3, ease: "power1.inOut" }, A + 0.15)
+    .set(h, { libre: 1, x: HEROS_MUR.x, y: HEROS_MUR.y, z: HEROS_MUR.z, rx: 0, ry: 0, rz: HEROS_MUR.rz, s: 1 }, A + 1.45)
+    .to(h, { x: 2.3, y: 0.8, z: 2.4, rx: -0.4, ry: 0.8, rz: 0.4, curl: 0, wave: 1, duration: 0.8, ease: "power2.out" }, A + 1.45)
+    .to(monde, { chute: 1, duration: 1.3, ease: "none" }, A + 1.6)
+    .to(monde, { mur: 0, nuit: 0, dim: 0, poussiere: 0, duration: 0.8, ease: "none" }, A + 1.7);
+  rideau("#r-papier", "circle(0% at 60% 38%)", "circle(150% at 60% 38%)", A + 1.8, 0.9);
+  tl.to(ROOT, { ...ENCRE_SOMBRE, duration: 0.4, ease: "none" }, A + 2.1)
+    .to("#vignette", { opacity: 0, duration: 0.6 }, A + 1.9)
+    .to(cam, { x: 0, y: 0, z: 6, lx: 0, ly: 0, lz: 0, par: 0.5, duration: 1.2, ease: "power3.inOut" }, A + 2.0)
+    .to(h, { x: 1.55, y: 0.05, z: 0, rx: 0, ry: -0.15, rz: 0.03, s: 1.15, wave: 0.1, duration: 1.0, ease: "power3.inOut" }, A + 2.2);
 
-  // 06 — LA RARETÉ : la carte devient holo, se retourne, le numéro géant derrière
-  tl.to(h, { holo: 1, dos: 1, wave: 0, duration: 0.6 }, T.rarete)
-    .to(h, { x: 0.5, y: -0.05, ry: 0, rz: 0, s: 1.15, duration: 0.8, ease: "power3.inOut" }, T.rarete)
-    .to(h, { tilt: 1, duration: 0.4 }, T.rarete + 0.2)
-    .set("#geant-num", { visibility: "visible" }, T.rarete + 0.1)
-    .fromTo("#geant-num span", { scale: 1.25, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.8, ease: "power3.out", immediateRender: false }, T.rarete + 0.1)
-    .to(h, { ry: Math.PI, duration: 0.7, ease: "power3.inOut" }, T.rarete + 0.85)
-    .to(h, { ry: Math.PI * 2, duration: 0.7, ease: "power3.inOut" }, T.rarete + 1.9)
-    .set(h, { ry: 0 }, T.rarete + 2.62);
-  montre("rarete", T.rarete + 0.15);
-  entre(TX.rarete, T.rarete + 0.2);
-  tl.fromTo("#paliers li", { x: 40, opacity: 0 }, { x: 0, opacity: (i) => (i ? 0.4 : 1), duration: 0.4, stagger: 0.08, ease: "power3.out", immediateRender: false }, T.rarete + 0.35)
-    .fromTo(".chap-rarete .sous-l, #indice-holo", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, immediateRender: false }, T.rarete + 0.4);
-  sort(TX.rarete, T.collection - 0.3);
-  tl.to("#paliers li, .chap-rarete .sous-l, #indice-holo", { opacity: 0, duration: 0.3 }, T.collection - 0.3)
-    .to("#geant-num span", { scale: 0.85, opacity: 0, duration: 0.5, ease: "power2.in" }, T.collection - 0.35)
-    .set("#geant-num", { visibility: "hidden" }, T.collection + 0.2);
-  cache("rarete", T.collection + 0.1);
+  // 06 — LA RARETÉ : la carte devient holo, se retourne, sa fiche se dessine
+  const R = T.rarete;
+  tl.to(h, { holo: 1, wave: 0, duration: 0.5 }, R)
+    .set(h, { dos: 1 }, R)
+    .to(h, { tilt: 1, duration: 0.4 }, R + 0.2)
+    .to(h, { ry: Math.PI, duration: 0.6, ease: "power3.inOut" }, R + 0.8)
+    .to(h, { dosP: 1, duration: 0.8, ease: "none" }, R + 1.2)
+    .to(h, { ry: Math.PI * 2, duration: 0.5, ease: "power3.inOut" }, R + 2.15)
+    .set(h, { ry: 0 }, R + 2.7);
+  montre("rarete", R + 0.1);
+  entre(TX.rarete, R + 0.15);
+  tl.fromTo("#rarete-n", { yPercent: 105 }, { yPercent: 0, duration: 0.4, ease: "power3.out", immediateRender: false }, R + 0.35)
+    .to("#rarete-n", { scrambleText: { text: "N° 004", chars: "0123456789" }, duration: 0.5, ease: "none" }, R + 0.45);
+  apparait(".rarete-bloc .sous-l", R + 0.5);
+  apparait("#paliers li", R + 0.6, 0.35);
+  apparait("#indice-holo", R + 0.8);
+  sort(TX.rarete, T.collection - 0.35);
+  tl.to(".rarete-bloc, #indice-holo", { opacity: 0, duration: 0.3 }, T.collection - 0.35);
+  cache("rarete", T.collection - 0.05);
 
   // 07 — LES COLLECTIONS : les sept autres arrivent, la case vide attend, la carte s'y range
-  tl.to(h, { tilt: 0, holo: 0.35, duration: 0.4 }, T.collection)
-    .to(cam, { x: 0, y: -0.25, z: 10.8, lx: 0, ly: -0.25, par: 0.6, duration: 1.1, ease: "power3.inOut" }, T.collection)
-    .to(h, { x: 1.2, y: 0.2, z: 2.2, s: 1.0, duration: 0.8 }, T.collection);
+  const C = T.collection;
+  tl.to(h, { tilt: 0, holo: 0.35, x: 2.8, y: 0.5, z: 2.2, s: 1.0, duration: 0.8 }, C)
+    .to(cam, { x: 0, y: -0.25, z: 10.8, lx: 0, ly: -0.25, par: 0.6, duration: 1.0, ease: "power3.inOut" }, C);
   cartes.forEach((c, i) => {
     const [gx, gy] = GRILLE[i];
-    tl.to(c, { a: 1, duration: 0.1, ease: "none" }, T.collection + 0.2 + i * 0.11)
-      .to(c, { x: gx, y: gy, z: 0, rx: 0, ry: 0, rz: 0, duration: 0.85, ease: "power3.out" }, T.collection + 0.2 + i * 0.11);
+    tl.to(c, { a: 1, duration: 0.1, ease: "none" }, C + 0.2 + i * 0.11)
+      .to(c, { x: gx, y: gy, z: 0, rx: 0, ry: 0, rz: 0, duration: 0.85, ease: "power3.out" }, C + 0.2 + i * 0.11);
   });
-  tl.to(fx, { caseVide: 1, duration: 0.3 }, T.collection + 1.2)
-    .to(h, { keyframes: [{ x: 2.6, y: 1.4, z: 1.8, rz: -0.35, duration: 0.45, ease: "power2.out" }, { x: GRILLE[7][0], y: GRILLE[7][1], z: 0.05, rz: 0, s: 0.875, duration: 0.5, ease: "power3.in" }] }, T.collection + 1.45)
-    .to(fx, { caseVide: 0, duration: 0.1 }, T.collection + 2.35)
-    .to(fx, { eclats: 1, duration: 0.8, ease: "none" }, T.collection + 2.38)
-    .to(h, { s: 0.96, duration: 0.08, yoyo: true, repeat: 1, ease: "power1.out" }, T.collection + 2.42);
-  montre("collection", T.collection + 0.2);
-  entre(TX.collection, T.collection + 0.25);
-  tl.fromTo(".chap-collection .compteur > span.mono, .compteur-n", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.08, immediateRender: false }, T.collection + 0.35)
-    .to("#compteur-n", { scrambleText: { text: "8", chars: "0123456789" }, duration: 0.15, ease: "none" }, T.collection + 2.38)
-    .fromTo("#badge", { opacity: 0, scale: 2.2, rotation: -24 }, { opacity: 1, scale: 1, rotation: -6, duration: 0.3, ease: "claque", immediateRender: false }, T.collection + 2.45);
-  sort(TX.collection, T.mur - 0.15);
-  tl.to(".chap-collection .compteur", { opacity: 0, duration: 0.3 }, T.mur - 0.15);
-  cache("collection", T.mur + 0.3);
+  tl.to(fx, { vide: 1, duration: 0.3 }, C + 1.15)
+    .to(h, { keyframes: [{ x: GRILLE[7][0] + 0.4, y: 1.6, z: 1.6, rz: -0.3, duration: 0.45, ease: "power2.out" }, { x: GRILLE[7][0], y: GRILLE[7][1], z: 0.05, rz: 0, s: CH / HH, duration: 0.45, ease: "power3.in" }] }, C + 1.45)
+    .to(fx, { vide: 0, duration: 0.1 }, C + 2.3)
+    .to("#compteur-7", { yPercent: -110, duration: 0.25, ease: "power3.in" }, C + 2.35)
+    .fromTo("#compteur-8", { yPercent: 110 }, { yPercent: 0, duration: 0.3, ease: "back.out(2)", immediateRender: false }, C + 2.45)
+    .to("#compteur-badge", { opacity: 1, duration: 0.3 }, C + 2.6)
+    .fromTo(fx, { balaye: -9 }, { balaye: 10, duration: 0.6, ease: "none", immediateRender: false }, C + 2.4)
+    .to(fx, { balaye: -99, duration: 0.01 }, C + 3.0)
+    .to([...cartes, h], { y: "+=0.28", duration: 0.12, stagger: 0.04, yoyo: true, repeat: 1, ease: "power2.out" }, C + 2.38)
+    .fromTo(md, { x: GRILLE[7][0] + 1.2, y: 6, z: 2, ry: -8, s: 0.62, a: 1 }, { x: GRILLE[7][0] + 0.55, y: GRILLE[7][1] + 0.95, z: 0.6, ry: 0, duration: 0.45, ease: "power3.in", immediateRender: false }, C + 2.45)
+    .fromTo(cam, { secousse: 1 }, { secousse: 0, duration: 0.35, ease: "power2.out", immediateRender: false }, C + 2.9)
+    .fromTo(md, { s: 0.75 }, { s: 0.62, duration: 0.3, ease: "back.out(3)", immediateRender: false }, C + 2.9);
+  montre("collection", C + 0.2);
+  entre(TX.collection, C + 0.25);
+  apparait("#compteur > .mono:first-child, .compteur-n", C + 0.4);
+  sort(TX.collection, T.mur - 0.3);
+  tl.to("#compteur", { opacity: 0, duration: 0.25 }, T.mur - 0.3);
+  cache("collection", T.mur - 0.05);
 
-  // 08 — TON MUR : tout passe en rouge, les cartes se scotchent en collage
-  rideau("#r-rouge", "inset(100% 0% 0% 0%)", "inset(0% 0% 0% 0%)", T.mur, 0.6);
-  tl.to(ROOT, { "--encre": "#FFFFFF", "--encre-2": "rgba(255,255,255,.72)", duration: 0.4, ease: "none" }, T.mur)
-    .to(h, { holo: 0.15, duration: 0.4 }, T.mur)
-    .set("#geant-mur", { visibility: "visible" }, T.mur + 0.1)
-    .fromTo("#geant-mur span", { xPercent: 30, opacity: 0 }, { xPercent: -8, opacity: 1, duration: 2.4, ease: "none", immediateRender: false }, T.mur + 0.1)
-    .to(cam, { x: 1.4, y: 0.5, z: 9.6, lx: 0.2, ly: 0, par: 1, duration: 1.2, ease: "power3.inOut" }, T.mur)
-    .to(cam, { x: -1.3, y: -0.3, z: 9.2, lx: -0.2, duration: 1.4, ease: "sine.inOut" }, T.mur + 1.2);
+  // 08 — TON MUR : rouge ; chaque carte claque sur le mur et se scotche ; puis on recule : c'est tout le quartier
+  const M = T.mur;
+  rideau("#r-rouge", "inset(100% 0% 0% 0%)", "inset(0% 0% 0% 0%)", M, 0.6);
+  tl.to(ROOT, { "--encre": "#FFFFFF", "--encre-2": "rgba(255,255,255,.78)", duration: 0.4, ease: "none" }, M)
+    .to(md, { s: 0.001, a: 0, duration: 0.3, ease: "power2.in" }, M)
+    .to(h, { holo: 0.12, duration: 0.4 }, M)
+    .to(cam, { x: 1.2, y: 0.4, z: 9.6, lx: 0.4, ly: 0.3, par: 0.8, duration: 0.9, ease: "power3.inOut" }, M);
   [...cartes, null].forEach((c, i) => {
-    const [x, y, r, s] = MURPERSO[i];
-    tl.to(c || h, { x, y, z: 0.02 * i, rx: 0, ry: 0, rz: r, s: c ? s : (s * CH) / HH, duration: 0.9, ease: "power3.inOut" }, T.mur + 0.15 + i * 0.07);
+    const o = c || h, [x, y, r, s0] = MURPERSO[i], s = c ? s0 : (s0 * CH) / HH, t0 = M + 0.2 + i * 0.19;
+    tl.to(o, { x: x * 0.45, y: y * 0.45, z: 5.0, rx: hasard(-0.6, 0.6), ry: hasard(-0.8, 0.8), rz: hasard(-0.5, 0.5), s: s * 1.2, duration: 0.24, ease: "power2.out" }, t0)
+      .to(o, { x, y, z: 0.13 * i, rx: 0, ry: 0, rz: r, s, duration: 0.16, ease: "power4.in" }, t0 + 0.24)
+      .fromTo(o, { wave: 0.8 }, { wave: 0, duration: 0.5, ease: "power2.out", immediateRender: false }, t0 + 0.4)
+      .to(o, { scotch: 1, duration: 0.1, ease: "none" }, t0 + 0.42)
+      .fromTo(cam, { secousse: 0.55 }, { secousse: 0, duration: 0.18, ease: "power2.out", immediateRender: false }, t0 + 0.4);
   });
-  tl.to(fx, { scotch: 1, duration: 0.4 }, T.mur + 1.05);
-  montre("mur", T.mur + 0.5);
-  entre(TX.mur, T.mur + 0.55);
-  tl.fromTo(".chap-mur .sous-l", { opacity: 0 }, { opacity: 1, duration: 0.4, immediateRender: false }, T.mur + 0.8);
-  sort(TX.mur, T.sortir - 0.25);
-  tl.to(".chap-mur .sous-l", { opacity: 0, duration: 0.25 }, T.sortir - 0.25)
-    .to("#geant-mur span", { opacity: 0, duration: 0.3 }, T.sortir - 0.2)
-    .set("#geant-mur", { visibility: "hidden" }, T.sortir + 0.1);
-  cache("mur", T.sortir + 0.2);
+  montre("mur", M + 0.3);
+  entre(TX.mur, M + 0.35);
+  entre(TX.murSous, M + 0.6);
+  sort([...TX.mur, ...TX.murSous], M + 1.85);
+  cache("mur", M + 2.15);
+  tl.to(cam, { x: 14, y: -9, z: 34, lx: 2.5, ly: 1.5, lz: 0, par: 0.3, duration: 1.5, ease: "power3.inOut" }, M + 1.9)
+    .to(fx, { quartier: 1, duration: 1.1, ease: "none" }, M + 2.0);
+  montre("quartier", M + 2.35);
+  tl.fromTo(TX.quartier, { yPercent: 118 }, { yPercent: 0, duration: 0.5, stagger: 0.02, ease: "expo.out", immediateRender: false }, M + 2.4);
+  entre(TX.quartierSous, M + 2.75);
+  tl.to(TX.quartier, { yPercent: -118, duration: 0.3, stagger: 0.01, ease: "power2.in" }, T.sortir - 0.3);
+  sort(TX.quartierSous, T.sortir - 0.3);
+  cache("quartier", T.sortir);
 
-  // 09 — SORTIR : on bascule au-dessus du quartier, les scraps se plantent sur la carte
-  rideau("#r-plan", "inset(0% 0% 100% 0%)", "inset(0% 0% 0% 0%)", T.sortir, 0.7);
-  tl.to(ROOT, { ...ENCRE_SOMBRE, duration: 0.4, ease: "none" }, T.sortir)
-    .to(fx, { scotch: 0, duration: 0.3 }, T.sortir)
-    .to(cam, { x: 0.4, y: 6.4, z: 6.4, lx: 0.4, ly: PY, lz: -0.7, par: 0.35, duration: 1.3, ease: "power3.inOut" }, T.sortir)
-    .to(fx, { planVis: 1, duration: 0.3 }, T.sortir + 0.4)
-    .to(fx, { plan: 1, duration: 1.2, ease: "power2.out" }, T.sortir + 0.5);
+  // 09 — SORTIR : on bascule au-dessus du quartier, les scraps se plantent sur le plan
+  const O = T.sortir;
+  rideau("#r-plan", "inset(0% 0% 100% 0%)", "inset(0% 0% 0% 0%)", O, 0.7);
+  tl.to(ROOT, { ...ENCRE_SOMBRE, duration: 0.4, ease: "none" }, O)
+    .to(fx, { quartier: 0, duration: 0.45, ease: "none" }, O)
+    .to([...cartes, h], { scotch: 0, duration: 0.3 }, O)
+    .to(cam, { x: 0.4, y: 6.4, z: 6.4, lx: 0.4, ly: PY, lz: -0.7, par: 0.35, duration: 1.3, ease: "power3.inOut" }, O)
+    .to(fx, { planVis: 1, duration: 0.3 }, O + 0.4)
+    .to(fx, { plan: 1, duration: 1.2, ease: "power2.out" }, O + 0.5);
   [...cartes, null].forEach((c, i) => {
     const [x, z] = versPlan(...EPINGLES[i]);
-    const HAUT = c ? 0.82 : 1.0; // hauteur d'une épingle sur le plan (la tienne un peu plus grande)
-    tl.to(c || h, { keyframes: [{ y: 3.2 + i * 0.1, duration: 0.45, ease: "power2.out" }, { x, z, y: PY + HAUT * 0.46, s: HAUT / (c ? CH : HH), rx: -0.55, ry: 0, rz: 0, duration: 0.55, ease: "bounce.out" }] }, T.sortir + 0.25 + i * 0.08);
+    const HAUT = c ? 0.82 : 1.0;
+    tl.to(c || h, { keyframes: [{ y: 3.2 + i * 0.1, z: 0.5, duration: 0.45, ease: "power2.out" }, { x, z, y: PY + HAUT * 0.46, s: HAUT / (c ? CH : HH), rx: -0.55, ry: 0, rz: 0, duration: 0.55, ease: "bounce.out" }] }, O + 0.25 + i * 0.08);
   });
-  tl.to(fx, { toi: 1, duration: 0.3, ease: "back.out(2)" }, T.sortir + 1.5)
-    .to(fx, { route: 1, duration: 1.0, ease: "power1.inOut" }, T.sortir + 1.7)
-    .to(fx, { cible: 1, duration: 0.3, ease: "back.out(2)" }, T.sortir + 2.5);
-  montre("sortir", T.sortir + 0.4);
-  entre(TX.sortir, T.sortir + 0.45);
-  tl.fromTo("#fiche", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out", immediateRender: false }, T.sortir + 2.55);
-  sort(TX.sortir, T.fin - 0.2);
-  tl.to("#fiche", { opacity: 0, duration: 0.25 }, T.fin - 0.2);
-  cache("sortir", T.fin + 0.25);
+  tl.to(fx, { toi: 1, duration: 0.3, ease: "back.out(2)" }, O + 1.5)
+    .to(fx, { route: 1, duration: 1.0, ease: "power1.inOut" }, O + 1.7)
+    .to(fx, { cible: 1, duration: 0.3, ease: "back.out(2)" }, O + 2.5);
+  montre("sortir", O + 0.4);
+  entre(TX.sortir, O + 0.45);
+  apparait("#fiche", O + 2.55);
+  sort(TX.sortir, T.fin - 0.3);
+  tl.to("#fiche", { opacity: 0, duration: 0.25 }, T.fin - 0.3);
+  cache("sortir", T.fin - 0.05);
 
-  // 10 — À TOI : la nuit revient, il ne reste que ta carte, holo, et le logo derrière
-  rideau("#r-nuit", "circle(0% at 50% 50%)", "circle(150% at 50% 50%)", T.fin, 0.8);
-  tl.to(ROOT, { ...ENCRE_CLAIRE, duration: 0.5, ease: "none" }, T.fin)
-    .to("#vignette", { opacity: 1, duration: 0.6 }, T.fin)
-    .to(fx, { planVis: 0, toi: 0, cible: 0, duration: 0.5 }, T.fin)
-    .to(fx, { route: 0, duration: 0.5, ease: "power2.in" }, T.fin)
-    .to(cartes, { a: 0, y: "-=1.5", duration: 0.6, stagger: 0.04, ease: "power2.in" }, T.fin)
-    .to(cam, { x: 0, y: 0, z: 6.6, lx: 0, ly: 0, lz: 0, par: 0.6, duration: 1.3, ease: "power3.inOut" }, T.fin + 0.1)
-    .to(h, { x: 1.75, y: 0.05, z: 0, rx: 0, ry: 0, rz: 0, s: 1.05, holo: 1, duration: 1.3, ease: "power3.inOut" }, T.fin + 0.25)
-    .to(h, { tilt: 1, spin: 1, duration: 0.6 }, T.fin + 1.2)
-    .set("#geant-logo", { visibility: "visible" }, T.fin + 0.6)
-    .fromTo("#geant-logo span", { yPercent: 40, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.9, ease: "expo.out", immediateRender: false }, T.fin + 0.6);
-  montre("fin", T.fin + 1.0);
-  entre(TX.fin, T.fin + 1.05);
-  tl.fromTo(".fin-actions, .engagement", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.5, stagger: 0.1, immediateRender: false }, T.fin + 1.3)
-    .to({}, { duration: 0.01 }, T.FIN);
+  // 10 — À TOI : la nuit revient ; les morceaux de la ville forment SCRAP ; la souris les écarte
+  const F = T.fin;
+  rideau("#r-nuit", "circle(0% at 50% 50%)", "circle(150% at 50% 50%)", F, 0.8);
+  tl.to(ROOT, { ...ENCRE_CLAIRE, duration: 0.4, ease: "none" }, F + 0.2)
+    .to("#vignette", { opacity: 1, duration: 0.6 }, F)
+    .to(fx, { planVis: 0, toi: 0, cible: 0, duration: 0.5 }, F)
+    .to(fx, { route: 0, duration: 0.5, ease: "power2.in" }, F)
+    .to(cartes, { a: 0, y: "-=1.5", duration: 0.6, stagger: 0.04, ease: "power2.in" }, F)
+    .to(h, { alpha: 0, y: "-=1.5", duration: 0.6, ease: "power2.in" }, F + 0.1)
+    .to(cam, { x: 0, y: 0.3, z: 19, lx: 0, ly: 0.3, lz: 0, par: 0.5, duration: 1.3, ease: "power3.inOut" }, F + 0.1)
+    .to(fx, { logo: 1, duration: 1.4, ease: "none" }, F + 0.3)
+    .to(fx, { repousse: 1, duration: 0.4 }, F + 1.6);
+  montre("fin", F + 1.2);
+  entre(TX.fin, F + 1.25);
+  apparait("#fin-actions", F + 1.5, 0.5);
+  tl.to({}, { duration: 0.01 }, T.FIN);
 
   /* ─── Le défilement pilote la timeline */
   const st = ScrollTrigger.create({ trigger: histoire, start: "top top", end: "bottom bottom", scrub: REDUIT ? true : 1.1, animation: tl });
   const yDe = (t) => st.start + (t / T.FIN) * (st.end - st.start);
 
-  /* ═════════ Souris, lampe, vitesse */
+  /* ═════════ Souris : lampe de poche, tourbillon, survol */
   const souris = { x: 0, y: 0, sx: 0, sy: 0, px: innerWidth / 2, py: innerHeight / 2 };
-  addEventListener("pointermove", (e) => { souris.x = (e.clientX / innerWidth) * 2 - 1; souris.y = -((e.clientY / innerHeight) * 2 - 1); souris.px = e.clientX; souris.py = e.clientY; });
   const lampe = new THREE.Vector2(), rayon = new THREE.Raycaster(), ndc = new THREE.Vector2(), murPlan = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), point = new THREE.Vector3();
-  let vitesse = 0;
+  const VERS_HEROS = new THREE.Vector2(HEROS_MUR.x, HEROS_MUR.y);
+  const curseur = $("#curseur"), curseurTxt = $("#curseur-txt");
+  const cX = gsap.quickTo(curseur, "x", { duration: 0.25, ease: "power3" }), cY = gsap.quickTo(curseur, "y", { duration: 0.25, ease: "power3" });
+  let survolDom = null, survolAffiche = null;
+  const enOuverture = () => tl.time() < 0.12 && ouvert;
+  addEventListener("pointermove", (e) => {
+    souris.x = (e.clientX / innerWidth) * 2 - 1; souris.y = -((e.clientY / innerHeight) * 2 - 1); souris.px = e.clientX; souris.py = e.clientY;
+    cX(e.clientX); cY(e.clientY);
+    if (vortex.tient) { const dx = e.clientX - vortex.dernierX; vortex.dernierX = e.clientX; vortex.angle += dx * 0.006; vortex.vitesse = dx * 0.35; vortex.bouge += Math.abs(dx); }
+  });
+  addEventListener("pointerdown", (e) => {
+    if (!enOuverture() || e.target.closest("a, button")) return;
+    vortex.tient = true; vortex.dernierX = e.clientX; vortex.bouge = 0;
+    curseur.classList.add("tient");
+  });
+  addEventListener("pointerup", () => {
+    if (!vortex.tient) return;
+    vortex.tient = false;
+    curseur.classList.remove("tient");
+    if (vortex.bouge < 6 && survolAffiche) { // un clic : l'affiche se retourne
+      const p = survolAffiche;
+      gsap.to(p, { flip: Math.round(p.flip) + 1, duration: 1.1, ease: "power3.inOut" });
+    }
+  });
+  document.addEventListener("pointerover", (e) => { survolDom = e.target.closest("[data-curseur]"); });
+  const majCurseur = () => {
+    let txt = "";
+    if (survolDom) txt = survolDom.dataset.curseur;
+    else if (enOuverture()) txt = vortex.tient ? "Ça tourne" : survolAffiche ? NOMS[survolAffiche.k] || "" : "";
+    curseur.classList.toggle("actif", !!txt);
+    if (txt && curseurTxt.textContent !== txt) curseurTxt.textContent = txt;
+  };
+
+  /* ═════════ Titre de l'ouverture : la graisse des lettres réagit au curseur */
+  let centres = [];
+  const mesurerTitre = () => { centres = TX.ville.map((c) => { const r = c.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); };
+  const graisses = TX.ville.map(() => 600);
+  const lentille = () => {
+    if (!centres.length || tl.time() > 0.3) return;
+    TX.ville.forEach((c, i) => {
+      const d = Math.hypot(souris.px - centres[i][0], souris.py - centres[i][1]);
+      const cible = 600 - 400 * Math.exp(-(d * d) / (2 * 150 * 150));
+      graisses[i] = lerp(graisses[i], cible, 0.12);
+      c.style.fontVariationSettings = `"wght" ${graisses[i].toFixed(0)}`;
+    });
+  };
 
   /* ═════════ Viseur : le cadre suit les quatre coins de l'affiche à l'écran */
   const vZone = $(".v-zone"), vCoins = $(".v-coins"), vStatut = $("#v-statut");
   const COINS = [[-HW / 2, HH / 2], [HW / 2, HH / 2], [HW / 2, -HH / 2], [-HW / 2, -HH / 2]].map(([a, b]) => new THREE.Vector3(a, b, 0));
   const LACHE = [[-0.32, -0.2], [0.3, -0.28], [0.36, 0.22], [-0.24, 0.3]];
   let statut = "";
+  const versEcran = (v) => { v.project(camera); return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight]; };
   const viseur = () => {
     const s = tl.time() > T.scan + 2.0 ? "Capturé" : det.lock > 0.6 ? "Bords trouvés · ne bouge plus" : det.d > 0.55 ? "Presque…" : "Recherche des bords…";
     if (s !== statut) { statut = s; vStatut.textContent = s; }
     if (det.v < 0.001) { vZone.style.opacity = 0; vCoins.style.opacity = 0; return; }
     vZone.style.opacity = det.v; vCoins.style.opacity = det.v;
-    const E = COINS.map((c) => { const p = c.clone().applyMatrix4(heros.matrixWorld).project(camera); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; });
+    const E = COINS.map((c) => versEcran(c.clone().applyMatrix4(heros.matrixWorld)));
     const w = Math.hypot(E[1][0] - E[0][0], E[1][1] - E[0][1]), hh = Math.hypot(E[3][0] - E[0][0], E[3][1] - E[0][1]);
     const k = 1 - Math.pow(1 - det.d, 3), tr = (1 - det.d) * 0.06;
     const P = E.map(([x, y], i) => [x + LACHE[i][0] * w * (1 - k) + Math.sin(det.d * 47 + i * 2.1) * w * tr, y + LACHE[i][1] * hh * (1 - k) + Math.cos(det.d * 39 + i * 1.3) * hh * tr]);
@@ -423,99 +566,176 @@ function demarrer(json) {
     const L = 0.2 * det.lock;
     vCoins.setAttribute("d", det.lock < 0.01 ? "" : P.map((p, i) => { const a = P[(i + 3) % 4], b = P[(i + 1) % 4]; return `M${p[0] + (a[0] - p[0]) * L} ${p[1] + (a[1] - p[1]) * L}L${p[0]} ${p[1]}L${p[0] + (b[0] - p[0]) * L} ${p[1] + (b[1] - p[1]) * L}`; }).join(""));
   };
+  // les étiquettes du constat suivent le coin haut gauche de leur affiche
+  const etiquettes = () => {
+    ETIQ.forEach((el, i) => {
+      const v = fx.etiq[i];
+      if (v < 0.01) { if (el.style.visibility !== "hidden") el.style.visibility = "hidden"; return; }
+      const p = etiquetees[i];
+      const [x, y] = versEcran(new THREE.Vector3(-p.w / 2 + 0.05, p.hh / 2 - 0.05, 0).applyMatrix4(p.m.matrixWorld));
+      el.style.visibility = "visible";
+      el.style.opacity = Math.min(1, v * 1.4);
+      el.style.transform = `translate(${x.toFixed(1)}px, ${(y - 32).toFixed(1)}px) scaleX(${v.toFixed(3)})`;
+    });
+  };
 
   /* ═════════ La boucle */
   const horloge = new THREE.Clock();
-  const tmpV = new THREE.Vector3(), tmpL = new THREE.Vector3();
+  const tmpV = new THREE.Vector3(), tmpL = new THREE.Vector3(), qV = new THREE.Quaternion(), qM = new THREE.Quaternion(), qF = new THREE.Quaternion(), eul = new THREE.Euler(), AXE_Y = new THREE.Vector3(0, 1, 0);
+  const RESSORT = gsap.parseEase("back.out(1.7)"), DOUX = gsap.parseEase("power2.inOut");
   const recul = () => clamp(1.7 / camera.aspect, 1, 1.55);
-  const poseAffiche = (p, temps, sortie) => {
-    const e = p.t, f = 1 - e, n = p.nuage, m = p.mur;
-    sortie.x = lerp(n.x, m.x, e) + Math.sin(temps * 0.6 + p.phase) * 0.18 * f;
-    sortie.y = lerp(n.y, m.y, e) + Math.cos(temps * 0.5 + p.phase) * 0.22 * f;
-    sortie.z = lerp(n.z, m.z, e);
-    sortie.rx = lerp(n.rx, m.rx, e) + Math.sin(temps * 0.4 + p.phase) * 0.12 * f;
-    sortie.ry = lerp(n.ry, m.ry, e) + Math.cos(temps * 0.35 + p.phase) * 0.15 * f;
-    sortie.rz = lerp(n.rz, m.rz, e);
-    return sortie;
+  let vitesse = 0, dernier = 0;
+  const posTour = new THREE.Vector3();
+  // pose d'une affiche : tourbillon → mur (position + rotation en quaternion, sans saut)
+  const poserAffiche = (p, temps) => {
+    const a = p.theta + vortex.angle;
+    let vx = Math.sin(a) * p.r, vy = p.yv + Math.sin(temps * 0.5 + p.phase) * 0.18, vz = Math.cos(a) * p.r - 2.5;
+    const ix = souris.sy * 0.12, iz = -souris.sx * 0.1;
+    [vy, vz] = [vy * Math.cos(ix) - vz * Math.sin(ix), vy * Math.sin(ix) + vz * Math.cos(ix)];
+    [vx, vy] = [vx * Math.cos(iz) - vy * Math.sin(iz), vx * Math.sin(iz) + vy * Math.cos(iz)];
+    posTour.set(vx, vy, vz);
+    const e = DOUX(p.t), m = p.mur;
+    p.m.position.set(lerp(vx, m.x, e), lerp(vy, m.y, e), lerp(vz, m.z, e));
+    qV.setFromEuler(eul.set(p.rx + Math.sin(temps * 0.4 + p.phase) * 0.1, Math.sin(a) * 0.7, p.rz));
+    qM.setFromEuler(eul.set(0, 0, m.rz));
+    p.m.quaternion.slerpQuaternions(qV, qM, e);
+    if (p.flip) p.m.quaternion.multiply(qF.setFromAxisAngle(AXE_Y, p.flip * Math.PI * 2));
+    return e;
   };
-  const pose = {};
-  const RESSORT = gsap.parseEase("back.out(1.7)");
-  const VERS_HEROS = new THREE.Vector2(HEROS_MUR.x, HEROS_MUR.y);
+  const demiLargeur = (z) => Math.tan((camera.fov * Math.PI) / 360) * camera.aspect * Math.max(0.5, camera.position.z - z);
+
   const rendre = () => {
-    const temps = horloge.getElapsedTime();
+    const temps = horloge.getElapsedTime(), dt = Math.min(0.05, temps - dernier); dernier = temps;
+    const t = tl.time();
     souris.sx = lerp(souris.sx, souris.x, 0.06); souris.sy = lerp(souris.sy, souris.y, 0.06);
-    const v = (lenis ? lenis.velocity : 0) || 0;
-    vitesse = lerp(vitesse, clamp(v * 0.006, -0.45, 0.45), 0.1);
+    vitesse = lerp(vitesse, clamp(((lenis && lenis.velocity) || 0) * 0.006, -0.45, 0.45), 0.1);
+
+    // le tourbillon tourne (plus vite si on l'a lancé), et ralentit quand les affiches partent au mur
+    if (!vortex.tient) { vortex.vitesse = lerp(vortex.vitesse, 0.12, 0.025); vortex.angle += vortex.vitesse * dt * (1 - clamp(t / 0.6, 0, 1)); }
 
     // caméra
     const k = recul();
     tmpL.set(cam.lx, cam.ly, cam.lz);
     tmpV.set(cam.x, cam.y, cam.z).sub(tmpL).multiplyScalar(k).add(tmpL);
-    tmpV.x += souris.sx * 0.55 * cam.par; tmpV.y += souris.sy * 0.32 * cam.par;
+    tmpV.x += souris.sx * 0.55 * cam.par + (Math.random() - 0.5) * 0.12 * cam.secousse;
+    tmpV.y += souris.sy * 0.32 * cam.par + (Math.random() - 0.5) * 0.12 * cam.secousse;
     camera.position.copy(tmpV);
     camera.lookAt(tmpL);
     camera.updateMatrixWorld();
+    const focale = camera.position.length();
 
-    // lampe de poche : là où pointe la souris sur le mur, ou sur l'affiche quand elle « fait de l'œil »
+    // lampe de poche
     ndc.set(souris.sx, souris.sy);
     rayon.setFromCamera(ndc, camera);
     if (rayon.ray.intersectPlane(murPlan, point)) lampe.set(point.x, point.y);
+    const souris3 = point.clone();
     lampe.lerp(VERS_HEROS, monde.lumAuto);
-    const um = mur.material.uniforms;
-    um.uLight.value.copy(lampe); um.uNuit.value = monde.nuit; um.uVis.value = monde.mur;
 
-    // affiches du mur
-    affiches.forEach((p) => {
-      poseAffiche(p, temps, pose);
-      const ap = REDUIT ? 1 : clamp((monde.apparition * 1.6 - p.delai), 0, 1);
-      let s = ap < 1 ? RESSORT(ap) : 1;
-      let alpha = 1;
-      const c = clamp((monde.chute - p.delai) / 0.55, 0, 1);
-      if (c > 0) { pose.y -= c * c * 9; pose.z += c * 1.2; pose.rz += c * p.tourne; pose.rx += c * 1.1; alpha = 1 - lisse(clamp((c - 0.4) / 0.6, 0, 1)); }
-      p.m.position.set(pose.x, pose.y, pose.z);
-      p.m.rotation.set(pose.rx, pose.ry, pose.rz);
+    // passants et bus (temps réel, seulement la nuit, mur posé)
+    phare.z = lerp(phare.z, 0, 0.08);
+    if (monde.passants > 0.05) {
+      if (temps > prochainPassant) {
+        const libre = passants.filter((p) => !p.actif);
+        if (libre.length) {
+          const p = libre[Math.floor(Math.random() * libre.length)], dir = Math.random() < 0.5 ? 1 : -1, z = 0.9 + Math.random() * 0.8;
+          p.actif = true; p.dir = dir; p.v = 6 + Math.random() * 5;
+          p.m.position.set(camera.position.x - dir * (demiLargeur(z) + p.w), SOL + 2.5, z);
+          p.m.material.uniforms.uMap.value.offset.x = 0;
+          p.m.scale.x = dir;
+        }
+        prochainPassant = temps + 0.9 + Math.random() * 1.8;
+      }
+      if (temps > prochainBus && !bus.actif && Math.abs(t - (T.constat + 1.2)) < 2.4) {
+        bus.actif = true; bus.dir = 1; bus.v = 30;
+        bus.m.position.set(camera.position.x - (demiLargeur(0.6) + 9), SOL + 2.1, 0.6);
+        prochainBus = temps + 6 + Math.random() * 4;
+      }
+    }
+    [...passants, bus].forEach((p) => {
+      if (!p.actif) { p.m.visible = false; return; }
+      p.m.position.x += p.dir * p.v * dt;
+      const lim = demiLargeur(p.m.position.z) + p.w;
+      if (Math.abs(p.m.position.x - camera.position.x) > lim + 1 && Math.sign(p.m.position.x - camera.position.x) === p.dir) p.actif = false;
+      p.m.visible = p.actif;
+      const u = p.m.material.uniforms;
+      u.uAlpha.value = (p.type === "bus" ? 0.92 : 0.8) * monde.passants;
+      u.uFlou.value = p.type === "bus" ? 0.05 : 0.1;
+      if (p.type === "bus") phare.set(p.m.position.x + 9.5, SOL + 2.4, 1.1 * monde.passants);
+    });
+
+    const majNuit = (u, nuit) => { u.uLight.value.copy(lampe); u.uPhare.value.copy(phare); u.uNuit.value = nuit; };
+    const um = mur.material.uniforms;
+    majNuit(um, monde.nuit); um.uVis.value = monde.mur;
+
+    // survol des affiches pendant l'ouverture
+    survolAffiche = null;
+    if (enOuverture() && !vortex.tient) {
+      ndc.set(souris.x, souris.y);
+      rayon.setFromCamera(ndc, camera);
+      const hit = rayon.intersectObjects([...affiches.map((p) => p.m), heros], false)[0];
+      if (hit) survolAffiche = hit.object === heros ? hp : affiches.find((p) => p.m === hit.object);
+    }
+
+    // les affiches
+    [...affiches, hp].forEach((p) => {
+      if (p === hp && h.libre > 0.5) return;
+      const e = poserAffiche(p, temps);
+      p.survol = lerp(p.survol, survolAffiche === p ? 1 : 0, 0.15);
+      const ap = REDUIT ? 1 : clamp(monde.apparition * 1.6 - p.delai, 0, 1);
+      let s = (ap < 1 ? RESSORT(ap) : 1) * (1 + p.survol * 0.1), alpha = 1;
+      if (p !== hp) {
+        const c = clamp((monde.chute - p.delai) / 0.55, 0, 1);
+        if (c > 0) { p.m.position.y -= c * c * 9; p.m.position.z += c * 1.2; p.m.rotateZ(c * p.tourne); p.m.rotateX(c * 1.1); alpha = 1 - lisse(clamp((c - 0.4) / 0.6, 0, 1)); }
+      }
       p.m.scale.setScalar(Math.max(0.0001, s));
       p.m.visible = alpha > 0.002 && s > 0.002;
-      const u = p.m.material.uniforms;
-      u.uTime.value = temps; u.uBend.value = vitesse * (1 - p.t * 0.7);
-      u.uGris.value = clamp((monde.grisX - p.mur.x) / 1.6, 0, 1);
-      u.uDim.value = monde.dim; u.uNuit.value = monde.nuit * p.t; u.uLight.value.copy(lampe); u.uAlpha.value = alpha;
+      const u = p.m.material.uniforms, dist = camera.position.distanceTo(p.m.position);
+      u.uTime.value = temps; u.uBend.value = vitesse * (1 - e * 0.7);
+      u.uFlou.value = clamp(Math.abs(dist - focale) - 2.2, 0, 6) * 0.7 * (1 - e);
+      u.uGris.value = clamp((monde.grisX - p.mur.x) / 1.6, 0, 1) * (p === hp ? 1 - h.couleur : 1);
+      tmpV.copy(p.m.position).project(camera);
+      const derriereTitre = Math.abs(tmpV.x) < 0.5 && Math.abs(tmpV.y) < 0.32 ? 0.5 : 0;
+      u.uDim.value = (p === hp ? 0 : monde.dim * e) + Math.min(0.85, clamp((dist - focale) / 6, 0, 0.8) + derriereTitre) * (1 - e);
+      u.uGlow.value = p === hp ? h.glow : 0;
+      u.uGlow.value += p.survol * 0.7;
+      majNuit(u, monde.nuit * e * (p === hp ? 1 - h.libre : 1));
+      u.uAlpha.value = alpha;
     });
 
-    // l'affiche héros
-    if (h.libre < 0.5) {
-      poseAffiche(hp, temps, pose);
-      const ap = REDUIT ? 1 : clamp(monde.apparition * 1.6 - 0.2, 0, 1);
-      heros.position.set(pose.x, pose.y, pose.z);
-      heros.rotation.set(pose.rx, pose.ry, pose.rz);
-      heros.scale.setScalar(Math.max(0.0001, ap < 1 ? RESSORT(ap) : 1));
-    } else {
-      heros.position.set(h.x, h.y + Math.sin(temps * 1.1) * 0.05 * h.spin, h.z);
-      heros.rotation.set(h.rx - souris.sy * 0.28 * h.tilt, h.ry + souris.sx * 0.45 * h.tilt + Math.sin(temps * 0.5) * 0.25 * h.spin, h.rz);
-      heros.scale.setScalar(h.s);
+    // l'héroïne quand elle est libre
+    if (h.libre > 0.5) {
+      heros.position.set(h.x, h.y, h.z);
+      heros.rotation.set(h.rx - souris.sy * 0.28 * h.tilt, h.ry + souris.sx * 0.45 * h.tilt, h.rz);
+      heros.scale.setScalar(Math.max(0.0001, h.s));
+      heros.visible = h.alpha > 0.002;
     }
     const uh = heros.material.uniforms;
-    uh.uTime.value = temps; uh.uCurl.value = h.curl; uh.uWave.value = h.wave; uh.uScan.value = h.scan; uh.uScanOn.value = h.scanOn; uh.uLock.value = h.lock;
-    uh.uHolo.value = h.holo; uh.uADos.value = h.dos; uh.uFlash.value = h.flash; uh.uGlow.value = h.glow;
-    uh.uGris.value = clamp((monde.grisX - HEROS_MUR.x) / 1.6, 0, 1) * (1 - h.couleur);
-    uh.uNuit.value = monde.nuit * hp.t * (1 - h.libre); uh.uLight.value.copy(lampe); uh.uMouse.value.set(souris.sx, souris.sy);
-    uh.uBend.value = h.libre > 0.5 && h.tilt < 0.5 ? vitesse * 0.5 : 0;
-    uh.uLumiere.value = 1;
+    uh.uCurl.value = h.curl; uh.uWave.value = h.wave; uh.uScan.value = h.scan; uh.uScanOn.value = h.scanOn; uh.uLock.value = h.lock;
+    uh.uHolo.value = h.holo; uh.uADos.value = h.dos; uh.uFlash.value = h.flash; uh.uMouse.value.set(souris.sx, souris.sy); uh.uBalaye.value = fx.balaye;
+    if (h.libre > 0.5) { uh.uAlpha.value = h.alpha; uh.uBend.value = t > T.mur && t < T.sortir ? 0 : vitesse * 0.4; uh.uFlou.value = 0; uh.uDim.value = 0; uh.uNuit.value = 0; uh.uGlow.value = 0; uh.uTime.value = temps; }
+    if (dos.p !== h.dosP) { dos.p = h.dosP; dos.dessiner(h.dosP); }
+    matScotchHeros.opacity = h.scotch * 0.92;
+    const ur = reste.material.uniforms;
+    ur.uAlpha.value = fx.reste * monde.mur; majNuit(ur, monde.nuit); ur.uDim.value = monde.dim * 0.6; reste.visible = ur.uAlpha.value > 0.01;
 
     // la collection
+    const enMur = t > T.mur && t < T.sortir;
     cartes.forEach((c) => {
-      c.m.position.set(c.x, c.y, c.z); c.m.rotation.set(c.rx, c.ry, c.rz); c.m.scale.setScalar(c.s);
+      c.m.position.set(c.x, c.y, c.z); c.m.rotation.set(c.rx, c.ry, c.rz); c.m.scale.setScalar(Math.max(0.0001, c.s));
       c.m.visible = c.a > 0.002;
       const u = c.m.material.uniforms;
-      u.uTime.value = temps; u.uAlpha.value = c.a; u.uBend.value = vitesse * 0.6;
+      u.uTime.value = temps; u.uAlpha.value = c.a; u.uBend.value = enMur ? 0 : vitesse * 0.4; u.uWave.value = c.wave; u.uBalaye.value = fx.balaye;
+      c.matScotch.opacity = c.scotch * 0.92;
     });
-    matScotch.opacity = fx.scotch * 0.92;
-    vide.material.opacity = fx.caseVide;
-    vide.visible = fx.caseVide > 0.01;
-    burst.material.uniforms.uT.value = fx.eclats >= 1 ? 0 : fx.eclats;
-    burst.material.uniforms.uEchelle.value = renderer.getPixelRatio() * innerHeight / 300;
+    vide.material.opacity = fx.vide; vide.visible = fx.vide > 0.01;
+    medaille.position.set(md.x, md.y, md.z); medaille.rotation.set(md.rx, md.ry, 0); medaille.scale.setScalar(Math.max(0.0001, md.s));
+    medaille.visible = md.a > 0.01; matsMed.forEach((m) => { m.opacity = md.a; });
 
-    // le quartier
+    // le quartier, le plan
+    const umo = mosa.material.uniforms;
+    umo.uQ.value = fx.quartier; umo.uL.value = fx.logo; umo.uTime.value = temps; umo.uRepousse.value = fx.repousse; umo.uSouris.value.copy(souris3);
+    mosa.visible = fx.quartier > 0.001 || fx.logo > 0.001;
+    cadreMur.material.opacity = clamp(fx.quartier * 3 - 1.2, 0, 1); cadreMur.visible = cadreMur.material.opacity > 0.01;
     plan.material.uniforms.uReveal.value = fx.plan; plan.material.uniforms.uVis.value = fx.planVis;
     plan.visible = fx.planVis > 0.01;
     disque.material.opacity = fx.toi;
@@ -527,9 +747,15 @@ function demarrer(json) {
     cibleCadre.material.opacity = fx.cible; cibleCube.material.opacity = fx.cible;
     cibleCube.position.y = 0.85 + Math.sin(temps * 3) * 0.08; cibleCube.rotation.y = temps * 1.5;
     cible.scale.setScalar(Math.max(0.001, fx.cible));
+    poussieres.material.uniforms.uTime.value = temps; poussieres.material.uniforms.uVis.value = monde.poussiere;
+    poussieres.material.uniforms.uEchelle.value = renderer.getPixelRatio() * innerHeight / 900;
 
     heros.updateMatrixWorld();
+    affiches.forEach((p) => p.m.updateMatrixWorld());
     viseur();
+    etiquettes();
+    lentille();
+    majCurseur();
     renderer.render(scene, camera);
   };
 
@@ -537,17 +763,20 @@ function demarrer(json) {
     renderer.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
+    if (ouvert) mesurerTitre();
   };
+  let ouvert = false;
   taille();
   addEventListener("resize", () => { taille(); ScrollTrigger.refresh(); });
 
-  /* ═════════ Interface : sommaire, progression, curseur */
+  /* ═════════ Interface : sommaire, progression */
   const progN = $("#prog-n"), progB = $("#prog-barre"), enteteT = $("#entete-titre");
   let chapCourant = -1;
+  const DEBUTS = CHAPITRES.map(([id]) => T[id]);
   const majInterface = () => {
     const t = tl.time();
     let i = 0;
-    CHAPITRES.forEach(([id], j) => { if (t >= T[id] - 0.05) i = j; });
+    DEBUTS.forEach((d, j) => { if (t >= d - 0.05) i = j; });
     if (i !== chapCourant) {
       chapCourant = i;
       boutonsSommaire.forEach((b, j) => b.classList.toggle("actif", j === i));
@@ -555,42 +784,34 @@ function demarrer(json) {
       gsap.to(enteteT, { scrambleText: { text: CHAPITRES[i][1], chars: "abcdefghijklmnopqrstuvwxyz", speed: 0.6 }, duration: 0.5, overwrite: true });
     }
     gsap.set(progB, { scaleX: t / T.FIN });
-    const fond = t < T.arrache + 1.3 ? "sombre" : t < T.mur ? "clair" : t < T.sortir ? "rouge" : t < T.fin ? "clair" : "sombre";
+    const fond = t < T.arrache + 2.0 ? "sombre" : t < T.mur ? "clair" : t < T.sortir ? "rouge" : t < T.fin ? "clair" : "sombre";
     if (document.body.dataset.fond !== fond) document.body.dataset.fond = fond;
   };
   $$("[data-aller]").forEach((b) => b.addEventListener("click", (e) => {
     e.preventDefault();
-    const id = b.dataset.aller, t = id === "0" ? 0 : T[id] + (id === "fin" ? 1.6 : 0.6);
+    const id = b.dataset.aller, ch = CHAPITRES.find(([c]) => c === id), t = id === "0" ? 0 : ch ? ch[2] : 0;
     if (lenis) lenis.scrollTo(yDe(t), { duration: 2.4, easing: (x) => 1 - Math.pow(1 - x, 4) });
     else scrollTo(0, yDe(t));
   }));
-  const curseur = $("#curseur"), curseurTxt = $("#curseur-txt");
-  const cX = gsap.quickTo(curseur, "x", { duration: 0.25, ease: "power3" }), cY = gsap.quickTo(curseur, "y", { duration: 0.25, ease: "power3" });
-  addEventListener("pointermove", (e) => { cX(e.clientX); cY(e.clientY); });
-  document.addEventListener("pointerover", (e) => {
-    const c = e.target.closest("[data-curseur]");
-    curseur.classList.toggle("actif", !!c);
-    if (c) curseurTxt.textContent = c.dataset.curseur;
-  });
 
   gsap.ticker.add(() => { rendre(); majInterface(); });
 
-  /* ═════════ L'ouverture : le compteur s'efface, la ville arrive en morceaux */
-  gsap.set(TX.ville, { yPercent: 115 });
-  gsap.set(sec("ville"), { visibility: "visible" });
-  gsap.set(".chap-ville .surtitre, .chap-ville .sous", { opacity: 0 });
-  cam.z = 12; // point de départ
-  const ouverture = gsap.timeline({ delay: 0.2, onComplete: () => { if (lenis) lenis.start(); } });
-  ouverture
+  /* ═════════ L'ouverture : le compteur s'efface, le tourbillon arrive */
+  gsap.set(TX.ville, { yPercent: 118 });
+  gsap.set("#compteur-8", { yPercent: 110 });
+  gsap.set(sec("ville"), { autoAlpha: 1 });
+  gsap.set(".chap-ville .surtitre, #ville-aide", { opacity: 0 });
+  gsap.timeline({ delay: 0.2, onComplete: () => { ouvert = true; mesurerTitre(); if (lenis) lenis.start(); } })
     .to("#chargeur-n", { yPercent: -30, opacity: 0, duration: 0.6, ease: "power3.in" })
     .to(".chargeur-haut, .chargeur-bas", { opacity: 0, duration: 0.3 }, 0)
     .to("#chargeur", { clipPath: "inset(0% 0% 100% 0%)", duration: 1.0, ease: "expo.inOut" }, 0.35)
     .fromTo(monde, { apparition: 0 }, { apparition: 1, duration: 2.4, ease: "power2.out" }, 0.5)
-    .fromTo(cam, { z: 26 }, { z: 12, duration: 2.6, ease: "expo.out" }, 0.45)
+    .fromTo(cam, { z: 30 }, { z: 14, duration: 2.6, ease: "expo.out" }, 0.45)
+    .fromTo(vortex, { vitesse: 2.4 }, { vitesse: 0.12, duration: 2.6, ease: "power2.out" }, 0.45)
     .to(TX.ville, { yPercent: 0, duration: 1.1, stagger: 0.035, ease: "expo.out" }, 1.0)
-    .to(".chap-ville .surtitre, .chap-ville .sous", { opacity: 1, duration: 0.6, stagger: 0.2 }, 1.5)
+    .to(".chap-ville .surtitre, #ville-aide", { opacity: 1, duration: 0.6, stagger: 0.2 }, 1.5)
     .set("#chargeur", { display: "none" });
-  window.__scrap = { tl, st, T, yDe, lenis };
+  window.__scrap = { tl, st, T, yDe, lenis, vortex, fx, monde, phare, mur, lampe, busObj: bus, passants, camera, bus: () => { prochainBus = 0; }, passant: () => { prochainPassant = 0; } };
 }
 
 /* ═════════ Défilement doux */

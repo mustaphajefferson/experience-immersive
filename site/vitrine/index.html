@@ -10,10 +10,10 @@
   <link rel="apple-touch-icon" href="../icone-180.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200..800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="vitrine.css">
   <script>
-    /* Sur téléphone et tablette, c'est l'app qui s'ouvre : la vitrine est faite pour la souris. */
+    /* Sur téléphone et tablette, c'est l'app qui s'ouvre : la vitrine est faite pour la souris. ?vitrine force la vitrine. */
     (function () {
       var petit = Math.min(screen.width, screen.height) < 600;
       var souris = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
@@ -22,92 +22,90 @@
   </script>
   <script type="importmap">{ "imports": { "three": "../vendor/three/three.module.min.js" } }</script>
 </head>
-<body>
+<body data-fond="sombre">
   <!-- ═══ Chargement -->
   <div class="chargeur" id="chargeur">
     <div class="chargeur-haut"><span class="logo">SCRAP<i></i></span><span class="mono">Ta ville en morceaux</span></div>
     <div class="chargeur-n" id="chargeur-n">000</div>
-    <div class="chargeur-bas"><span class="mono" id="chargeur-etat">On décolle les affiches…</span><span class="mono">Paris 20e · 48,8716° N</span></div>
+    <div class="chargeur-bas"><span class="mono">On décolle les affiches…</span><span class="mono">Paris 20e · 48,8716° N</span></div>
     <i class="chargeur-barre" id="chargeur-barre"></i>
   </div>
 
-  <!-- ═══ Les couches : fond · texte derrière · 3D · texte devant -->
-  <div class="fond" id="fond"></div>
+  <!-- ═══ Les couches : fonds · 3D · texte -->
+  <div class="fond"></div>
   <div class="rideau" id="r-papier" style="background:#F2F1EC"></div>
   <div class="rideau" id="r-rouge" style="background:#FF0000"></div>
   <div class="rideau" id="r-plan" style="background:#E4E3DD"></div>
   <div class="rideau" id="r-nuit" style="background:#0B0B0B"></div>
-  <div class="couche arriere" aria-hidden="true">
-    <div class="geant" id="geant-num"><span>004</span></div>
-    <div class="geant geant-logo" id="geant-logo"><span>SCRAP<i></i></span></div>
-    <div class="geant geant-mur" id="geant-mur"><span>TON MUR</span></div>
-  </div>
   <canvas id="gl" aria-hidden="true"></canvas>
   <div class="vignette" id="vignette"></div>
 
   <div class="couche avant">
     <!-- 01 La ville -->
-    <section class="chap chap-ville" data-chap="ville">
+    <section class="chap chap-ville scrim-centre" data-chap="ville">
       <p class="mono surtitre"><i></i>Une app pour collectionner la rue</p>
-      <h1 class="titre-geant" id="t-ville"><span class="ligne">Ta ville</span><span class="ligne">en morceaux.</span></h1>
-      <p class="mono sous">Fais défiler · bouge la souris</p>
+      <h1 class="titre-geant titre-ville" id="t-ville"><span class="ligne">Ta ville</span><span class="ligne">en morceaux.</span></h1>
+      <p class="mono sous" id="ville-aide">Glisse pour faire tourner · survole une affiche · clique pour la retourner</p>
     </section>
-    <section class="chap chap-gauche" data-chap="passes">
+    <section class="chap chap-bas scrim-bas" data-chap="passes">
       <p class="mono num-chap">01 — La rue</p>
       <h2 class="titre-l" id="t-passes">Chaque jour, tu passes devant des centaines d'affiches.</h2>
     </section>
-    <!-- 02 Le constat -->
-    <section class="chap chap-centre" data-chap="constat">
+    <!-- 02 Le constat : des étiquettes discrètes posées sur les affiches, puis la phrase -->
+    <div class="etiquettes" id="etiquettes" aria-hidden="true">
+      <span class="etiquette"><i></i>Concert</span><span class="etiquette"><i></i>Expo</span><span class="etiquette"><i></i>Marché</span><span class="etiquette"><i></i>Fête</span>
+    </div>
+    <section class="chap chap-centre scrim-centre" data-chap="constat">
       <p class="mono num-chap">02 — Le constat</p>
-      <h2 class="mots" id="t-mots"><span>Des concerts.</span> <span>Des expos.</span> <span>Des marchés.</span> <span>Des fêtes.</span></h2>
       <h2 class="titre-l" id="t-plus">Et tu ne les regardes plus<em>.</em></h2>
     </section>
     <!-- 03 Sauf une -->
-    <section class="chap chap-sauf" data-chap="sauf">
+    <section class="chap chap-milieu scrim-gauche" data-chap="sauf">
       <p class="mono num-chap">03 — Le regard</p>
-      <h2 class="titre-geant" id="t-sauf"><span class="ligne">Sauf</span><span class="ligne">une.</span></h2>
-      <p class="sous-l" id="t-oeil">Une affiche te fait de l'œil.<br>Tu sors ton téléphone.</p>
+      <h2 class="titre-geant" id="t-sauf"><span class="ligne">Sauf une.</span></h2>
+      <p class="sous-l" id="t-oeil">Une affiche te fait de l'œil. Tu sors ton téléphone.</p>
     </section>
     <!-- 05 Arrache -->
-    <section class="chap chap-milieu" data-chap="arrache">
-      <h2 class="titre-geant rouge" id="t-arrache"><span class="ligne">Arrache-la.</span></h2>
-    </section>
-    <section class="chap chap-bas" data-chap="atoi">
+    <section class="chap chap-milieu scrim-gauche" data-chap="arrache">
       <p class="mono num-chap">05 — Le scrap</p>
-      <h2 class="titre-l" id="t-atoi">Elle est à toi. Sans toucher au mur.</h2>
+      <h2 class="titre-geant rouge" id="t-arrache"><span class="ligne">Arrache-la.</span></h2>
+      <p class="sous-l" id="t-arrache-sous">Sans toucher au mur : c'est ta photo qui l'emporte.</p>
     </section>
     <!-- 06 Rareté -->
     <section class="chap chap-rarete" data-chap="rarete">
-      <div class="rarete-texte">
-        <p class="mono num-chap">06 — La rareté</p>
-        <h2 class="titre-l" id="t-rarete">Le numéro dit la rareté.</h2>
+      <p class="mono num-chap">06 — La rareté</p>
+      <h2 class="titre-l" id="t-rarete">Elle est à toi. Son numéro dit sa rareté.</h2>
+      <div class="rarete-bloc">
+        <div class="rarete-n"><span id="rarete-n">N° 000</span></div>
         <p class="sous-l">Tu es la 4<sup>e</sup> personne à l'avoir capturée. Plus le numéro est petit, plus elle est rare.</p>
+        <ol class="paliers" id="paliers">
+          <li class="actif"><b>Mythique</b><span class="mono">1 à 5</span></li>
+          <li><b>Rare</b><span class="mono">6 à 20</span></li>
+          <li><b>Peu vue</b><span class="mono">21 à 60</span></li>
+          <li><b>Commune</b><span class="mono">61 et +</span></li>
+        </ol>
       </div>
-      <ol class="paliers" id="paliers">
-        <li class="actif"><b>Mythique</b><span class="mono">N° 1 à 5</span></li>
-        <li><b>Rare</b><span class="mono">N° 6 à 20</span></li>
-        <li><b>Peu vue</b><span class="mono">N° 21 à 60</span></li>
-        <li><b>Commune</b><span class="mono">N° 61 et +</span></li>
-      </ol>
       <p class="mono indice" id="indice-holo">Bouge la souris · la carte est holo</p>
     </section>
     <!-- 07 Collection -->
     <section class="chap chap-collection" data-chap="collection">
-      <div>
-        <p class="mono num-chap">07 — Les collections</p>
-        <h2 class="titre-l" id="t-collection">Complète tes collections.</h2>
-      </div>
-      <div class="compteur">
+      <p class="mono num-chap">07 — Les collections</p>
+      <h2 class="titre-l" id="t-collection">Complète tes collections.</h2>
+      <div class="compteur" id="compteur">
         <span class="mono">Concerts · Belleville</span>
-        <div class="compteur-n"><span id="compteur-n">7</span><small>/ 8</small></div>
-        <span class="tampon-badge" id="badge"><b>Collection complète</b><span>Badge débloqué · scrap exclusif</span></span>
+        <div class="compteur-n"><span class="compteur-chiffres"><span id="compteur-7">7</span><span id="compteur-8">8</span></span><small>/ 8</small></div>
+        <span class="mono compteur-badge" id="compteur-badge"><i></i>Badge débloqué · scrap exclusif</span>
       </div>
     </section>
     <!-- 08 Ton mur -->
-    <section class="chap chap-mur" data-chap="mur">
+    <section class="chap chap-bas" data-chap="mur">
       <p class="mono num-chap">08 — Ton mur</p>
       <h2 class="titre-l" id="t-mur">Compose ton mur.</h2>
-      <p class="sous-l">Scotche, superpose, déchire, partage. Ton mur ressemble à ton quartier : ce qui se joue autour de chez toi, collé là.</p>
+      <p class="sous-l" id="t-mur-sous">Scotche, superpose, déchire, partage.</p>
+    </section>
+    <section class="chap chap-bas chap-quartier" data-chap="quartier">
+      <h2 class="titre-geant" id="t-quartier"><span class="ligne">Ton mur.</span><span class="ligne">Ton quartier.</span></h2>
+      <p class="sous-l" id="t-quartier-sous">Chaque mur raconte ce qui se joue autour de chez soi.</p>
     </section>
     <!-- 09 Sortir -->
     <section class="chap chap-sortir" data-chap="sortir">
@@ -121,31 +119,26 @@
     </section>
     <!-- 10 Fin -->
     <section class="chap chap-fin" data-chap="fin">
-      <p class="mono num-chap">10 — À toi de jouer</p>
       <h2 class="titre-l" id="t-fin">Sors. Regarde. Ramasse.</h2>
-      <div class="fin-actions">
+      <div class="fin-actions" id="fin-actions">
         <a class="bouton" href="../?app" data-curseur="Ouvrir">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M7 2h10v20H7zM11 18h2"/></svg>
           Télécharger sur iPhone
         </a>
         <div class="qr"><img src="qr.svg" alt="QR code vers l'app SCRAP"><span class="mono">Scanne pour ouvrir l'app sur ton téléphone</span></div>
       </div>
-      <p class="mono engagement">Sans pression : on photographie des affiches, jamais des gens. Rien n'est arraché pour de vrai.</p>
     </section>
   </div>
 
   <!-- ═══ Le viseur du scan (cadre calé sur les coins de l'affiche 3D) -->
   <div class="viseur" id="viseur" aria-hidden="true">
-    <svg class="viseur-svg" id="viseur-svg">
-      <polygon class="v-zone" points=""/>
-      <path class="v-coins" d=""/>
-    </svg>
+    <svg class="viseur-svg"><polygon class="v-zone" points=""/><path class="v-coins" d=""/></svg>
     <div class="viseur-cadre"><i></i><i></i><i></i><i></i></div>
-    <div class="viseur-haut mono"><span><b class="rec"></b>SCAN · SCRAP</span><span id="v-statut">Recherche des bords…</span><span>ISO 400 · f/1.8</span></div>
+    <div class="viseur-haut mono"><span><b class="rec"></b>Scan · SCRAP</span><span id="v-statut">Recherche des bords…</span><span>ISO 400 · f/1.8</span></div>
     <div class="viseur-tiers"></div>
     <div class="viseur-resultat" id="v-resultat">
       <span class="v-num" id="v-num">N° 004</span>
-      <span class="mono"><b class="pastille">Mythique</b> 4<sup>e</sup> à l'avoir capturée · Mal de Ojo</span>
+      <span class="mono"><b class="pastille">Mythique</b>4<sup>e</sup> à l'avoir capturée · Seb Radix</span>
     </div>
   </div>
   <div class="flash" id="flash"></div>
@@ -160,7 +153,7 @@
     </div>
   </header>
   <nav class="sommaire" id="sommaire" aria-label="Chapitres"></nav>
-  <div class="progression"><span class="mono" id="prog-n">00</span><i><b id="prog-barre"></b></i><span class="mono">Défile</span></div>
+  <div class="progression"><span class="mono" id="prog-n">01</span><i><b id="prog-barre"></b></i><span class="mono">Défile</span></div>
 
   <main id="histoire" aria-label="L'histoire d'une affiche"></main>
 
