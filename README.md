@@ -38,11 +38,13 @@ python3 -m http.server -d site 8000    # puis ouvrir http://localhost:8000
 
 Déployé sur GitHub Pages par `.github/workflows/pages.yml` à chaque push sur `main`.
 
-## Vitrine (ordinateur et tablette)
+## Vitrine (ordinateur)
 
-Sur ordinateur et iPad, la même adresse ouvre `site/vitrine/` : le site de l'app, comme si elle existait, qui explique le concept au défilement et le fait essayer (affiches à attraper, capture épinglée, rareté en piles, scrapbook jouable avec agrandir et dessiner, collections et pack, carte, affiches vivantes). Sur téléphone, c'est l'app. `?app` force l'app.
+Sur ordinateur (souris ou pavé tactile), la même adresse ouvre `site/vitrine/` : **l'histoire d'une affiche** en 3D au défilement (Three.js + GSAP). *Mal de Ojo* flotte dans la ville en morceaux, se colle au mur de nuit, se fait scanner, s'arrache, devient une carte holo, complète une collection, rejoint ton mur et se plante sur la carte du quartier. Sur téléphone et tablette, c'est l'app. `?app` force l'app, `?vitrine` force la vitrine.
 
-GSAP et Lenis sont dans `site/vendor/`. `site/vitrine/vivantes.css` est généré par `site/tools/build.py`.
+La première version de la vitrine (scrapbook jouable, pack, affiches vivantes…) est gardée dans `site/vitrine-v1/`.
+
+Three.js, GSAP et Lenis sont dans `site/vendor/`. `vivantes.css` (pour la v1) est généré par `site/tools/build.py`.
 
 ## À venir
 

@@ -4,296 +4,176 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SCRAP — Ta ville en morceaux</title>
-  <meta name="description" content="SCRAP transforme les affiches de ta rue en collections. Sors, capture-les, colle-les sur ton scrapbook.">
-  <meta name="theme-color" content="#FFFFFF">
-  <meta property="og:title" content="SCRAP — Ta ville en morceaux">
-  <meta property="og:description" content="Les affiches de ta rue deviennent des collections. Sors, capture-les, colle-les.">
+  <meta name="description" content="SCRAP : on se promène, on scanne les affiches de la rue, on les collectionne. L'histoire d'une affiche, du mur à ta collection.">
+  <meta name="theme-color" content="#0B0B0B">
   <link rel="icon" href="../icone-512.png">
   <link rel="apple-touch-icon" href="../icone-180.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../css/tokens.css">
-  <link rel="stylesheet" href="vivantes.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="vitrine.css">
   <script>
-    /* Sur téléphone, c'est l'app qui s'ouvre, pas la vitrine. */
+    /* Sur téléphone et tablette, c'est l'app qui s'ouvre : la vitrine est faite pour la souris. */
     (function () {
       var petit = Math.min(screen.width, screen.height) < 600;
-      if (petit && !/[?&]vitrine\b/.test(location.search)) location.replace("../");
+      var souris = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
+      if ((petit || !souris) && !/[?&]vitrine\b/.test(location.search)) location.replace("../");
     })();
   </script>
+  <script type="importmap">{ "imports": { "three": "../vendor/three/three.module.min.js" } }</script>
 </head>
-<body class="en-chargement">
-  <div class="grille-fond" aria-hidden="true"></div>
-  <div class="grain" aria-hidden="true"></div>
-  <div class="progression" aria-hidden="true"><i></i></div>
-  <div class="curseur" aria-hidden="true"><span class="curseur-carre"></span><span class="curseur-etiquette"></span></div>
-
-  <!-- ═══ L'ouverture : la feuille se déchire ═══ -->
-  <div class="intro" id="intro" aria-hidden="true">
-    <div class="intro-feuille intro-haut"><div class="intro-contenu"></div></div>
-    <div class="intro-feuille intro-bas"><div class="intro-contenu"></div></div>
+<body>
+  <!-- ═══ Chargement -->
+  <div class="chargeur" id="chargeur">
+    <div class="chargeur-haut"><span class="logo">SCRAP<i></i></span><span class="mono">Ta ville en morceaux</span></div>
+    <div class="chargeur-n" id="chargeur-n">000</div>
+    <div class="chargeur-bas"><span class="mono" id="chargeur-etat">On décolle les affiches…</span><span class="mono">Paris 20e · 48,8716° N</span></div>
+    <i class="chargeur-barre" id="chargeur-barre"></i>
   </div>
 
-  <header class="entete" id="entete">
-    <a class="entete-logo" href="#haut" data-curseur="Haut de page" aria-label="SCRAP, haut de page"><span class="logo">SCRAP<i></i></span></a>
-    <nav class="entete-nav" aria-label="Sections">
-      <a href="#capture" data-curseur="Voir">Capturer</a>
-      <a href="#scrapbook" data-curseur="Voir">Coller</a>
-      <a href="#collections" data-curseur="Voir">Collectionner</a>
-      <a href="#carte" data-curseur="Voir">Sortir</a>
-      <a href="#vivantes" data-curseur="Voir">Affiches vivantes</a>
-    </nav>
-    <button class="bouton bouton--accent entete-cta" data-telecharger data-curseur="Télécharger">Télécharger</button>
-  </header>
+  <!-- ═══ Les couches : fond · texte derrière · 3D · texte devant -->
+  <div class="fond" id="fond"></div>
+  <div class="rideau" id="r-papier" style="background:#F2F1EC"></div>
+  <div class="rideau" id="r-rouge" style="background:#FF0000"></div>
+  <div class="rideau" id="r-plan" style="background:#E4E3DD"></div>
+  <div class="rideau" id="r-nuit" style="background:#0B0B0B"></div>
+  <div class="couche arriere" aria-hidden="true">
+    <div class="geant" id="geant-num"><span>004</span></div>
+    <div class="geant geant-logo" id="geant-logo"><span>SCRAP<i></i></span></div>
+    <div class="geant geant-mur" id="geant-mur"><span>TON MUR</span></div>
+  </div>
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <div class="vignette" id="vignette"></div>
 
-  <main id="contenu">
-
-    <!-- ═══ 01 — L'arrivée ═══ -->
-    <section class="s-hero" id="haut">
-      <div class="hero-mur" id="hero-mur"></div>
-      <div class="hero-centre">
-        <p class="meta hero-sur">Une app pour sortir · Belleville, Paris</p>
-        <h1 class="hero-titre" id="hero-titre"><span class="ligne">Ta ville</span><span class="ligne">en morceaux<i class="carre"></i></span></h1>
-        <p class="hero-texte">Les affiches de ta rue deviennent des collections.<br>Sors, capture-les, colle-les.</p>
+  <div class="couche avant">
+    <!-- 01 La ville -->
+    <section class="chap chap-ville" data-chap="ville">
+      <p class="mono surtitre"><i></i>Une app pour collectionner la rue</p>
+      <h1 class="titre-geant" id="t-ville"><span class="ligne">Ta ville</span><span class="ligne">en morceaux.</span></h1>
+      <p class="mono sous">Fais défiler · bouge la souris</p>
+    </section>
+    <section class="chap chap-gauche" data-chap="passes">
+      <p class="mono num-chap">01 — La rue</p>
+      <h2 class="titre-l" id="t-passes">Chaque jour, tu passes devant des centaines d'affiches.</h2>
+    </section>
+    <!-- 02 Le constat -->
+    <section class="chap chap-centre" data-chap="constat">
+      <p class="mono num-chap">02 — Le constat</p>
+      <h2 class="mots" id="t-mots"><span>Des concerts.</span> <span>Des expos.</span> <span>Des marchés.</span> <span>Des fêtes.</span></h2>
+      <h2 class="titre-l" id="t-plus">Et tu ne les regardes plus<em>.</em></h2>
+    </section>
+    <!-- 03 Sauf une -->
+    <section class="chap chap-sauf" data-chap="sauf">
+      <p class="mono num-chap">03 — Le regard</p>
+      <h2 class="titre-geant" id="t-sauf"><span class="ligne">Sauf</span><span class="ligne">une.</span></h2>
+      <p class="sous-l" id="t-oeil">Une affiche te fait de l'œil.<br>Tu sors ton téléphone.</p>
+    </section>
+    <!-- 05 Arrache -->
+    <section class="chap chap-milieu" data-chap="arrache">
+      <h2 class="titre-geant rouge" id="t-arrache"><span class="ligne">Arrache-la.</span></h2>
+    </section>
+    <section class="chap chap-bas" data-chap="atoi">
+      <p class="mono num-chap">05 — Le scrap</p>
+      <h2 class="titre-l" id="t-atoi">Elle est à toi. Sans toucher au mur.</h2>
+    </section>
+    <!-- 06 Rareté -->
+    <section class="chap chap-rarete" data-chap="rarete">
+      <div class="rarete-texte">
+        <p class="mono num-chap">06 — La rareté</p>
+        <h2 class="titre-l" id="t-rarete">Le numéro dit la rareté.</h2>
+        <p class="sous-l">Tu es la 4<sup>e</sup> personne à l'avoir capturée. Plus le numéro est petit, plus elle est rare.</p>
       </div>
-      <div class="hero-bas">
-        <span class="meta hero-etiq">48,8716° N — 2,3772° E</span>
-        <span class="meta hero-defile hero-etiq"><i></i>Fais défiler</span>
-        <span class="meta hero-etiq">Attrape les affiches, elles bougent</span>
+      <ol class="paliers" id="paliers">
+        <li class="actif"><b>Mythique</b><span class="mono">N° 1 à 5</span></li>
+        <li><b>Rare</b><span class="mono">N° 6 à 20</span></li>
+        <li><b>Peu vue</b><span class="mono">N° 21 à 60</span></li>
+        <li><b>Commune</b><span class="mono">N° 61 et +</span></li>
+      </ol>
+      <p class="mono indice" id="indice-holo">Bouge la souris · la carte est holo</p>
+    </section>
+    <!-- 07 Collection -->
+    <section class="chap chap-collection" data-chap="collection">
+      <div>
+        <p class="mono num-chap">07 — Les collections</p>
+        <h2 class="titre-l" id="t-collection">Complète tes collections.</h2>
+      </div>
+      <div class="compteur">
+        <span class="mono">Concerts · Belleville</span>
+        <div class="compteur-n"><span id="compteur-n">7</span><small>/ 8</small></div>
+        <span class="tampon-badge" id="badge"><b>Collection complète</b><span>Badge débloqué · scrap exclusif</span></span>
       </div>
     </section>
-
-    <!-- ═══ 02 — Le constat ═══ -->
-    <section class="s-manifeste" id="manifeste">
-      <div class="manifeste-bande" id="bande-1"></div>
-      <div class="manifeste-centre">
-        <span class="meta numero-section">01 — Le constat</span>
-        <p class="manifeste-texte" id="manifeste-texte">Chaque jour, tu passes devant des centaines d'affiches. Des concerts, des expos, des marchés, des fêtes. Tout ce qui se passe près de chez toi est collé là, sur les murs. Et tu ne les regardes plus.</p>
-      </div>
-      <div class="manifeste-bande inverse" id="bande-2"></div>
+    <!-- 08 Ton mur -->
+    <section class="chap chap-mur" data-chap="mur">
+      <p class="mono num-chap">08 — Ton mur</p>
+      <h2 class="titre-l" id="t-mur">Compose ton mur.</h2>
+      <p class="sous-l">Scotche, superpose, déchire, partage. Ton mur ressemble à ton quartier : ce qui se joue autour de chez toi, collé là.</p>
     </section>
-
-    <!-- ═══ 03 — La capture ═══ -->
-    <section class="s-capture" id="capture">
-      <div class="capture-cadre">
-        <div class="capture-texte">
-          <span class="meta numero-section">02 — Capturer</span>
-          <h2 class="titre-section">Chaque affiche est un scrap.</h2>
-          <ol class="etapes">
-            <li class="etape" data-etape="0"><span class="meta">A</span><div><strong>Repère</strong><p>Une affiche te fait de l'œil. La carte t'en signale d'autres autour de toi.</p></div></li>
-            <li class="etape" data-etape="1"><span class="meta">B</span><div><strong>Cadre</strong><p>Le viseur se verrouille tout seul sur les quatre coins du papier.</p></div></li>
-            <li class="etape" data-etape="2"><span class="meta">C</span><div><strong>Capture</strong><p>Elle devient un scrap, avec son numéro : 4e à l'avoir capturée. Plus il est petit, plus il est rare.</p></div></li>
-            <li class="etape" data-etape="3"><span class="meta">D</span><div><strong>Emporte</strong><p>Le papier se décolle du mur et rejoint ta collection, tamponné.</p></div></li>
-          </ol>
-        </div>
-        <div class="capture-scene" id="capture-scene">
-          <div class="capture-mur">
-            <img class="mur-voisine v1" src="../assets/affiches/rose.jpg" alt="">
-            <img class="mur-voisine v2" src="../assets/affiches/sonda.jpg" alt="">
-            <img class="mur-voisine v4" src="../assets/affiches/scrt.jpg" alt="">
-            <img class="mur-voisine v3" src="../assets/affiches/flea.jpg" alt="">
-            <div class="capture-voile" id="capture-voile"></div>
-            <div class="mur-trace" id="mur-trace"></div>
-            <div class="capture-affiche" id="capture-affiche">
-              <img src="../assets/affiches/maldeojo.jpg" alt="Affiche Mal de Ojo" style="aspect-ratio:.8306">
-              <i class="reflet"></i>
-              <i class="coin" data-c="0"></i><i class="coin" data-c="1"></i><i class="coin" data-c="2"></i><i class="coin" data-c="3"></i>
-              <div class="capture-tampon" id="capture-tampon"><span class="tampon grand"><span>Scrap N° 004<br>Paris 20e · 17.11.26</span></span></div>
-            </div>
-          </div>
-          <svg class="capture-detect" id="capture-detect" aria-hidden="true">
-            <polygon class="detect-zone" points="0,0 0,0 0,0 0,0"/>
-            <path class="detect-coins" d=""/>
-          </svg>
-          <span class="meta capture-statut" id="capture-statut">Recherche des bords…</span>
-          <div class="capture-flash" id="capture-flash"></div>
-          <div class="capture-resultat" id="capture-resultat">
-            <span class="etiquette etiquette--num" id="capture-num">Scrap N° 004</span>
-            <span class="meta" id="capture-rang">Mythique · 4e à l'avoir capturée</span>
-          </div>
-        </div>
+    <!-- 09 Sortir -->
+    <section class="chap chap-sortir" data-chap="sortir">
+      <p class="mono num-chap">09 — Sortir</p>
+      <h2 class="titre-l" id="t-sortir">La carte te montre ce qui manque.</h2>
+      <div class="fiche" id="fiche">
+        <span class="mono">Il te manque</span>
+        <strong>1 scrap · Soirées et fêtes</strong>
+        <span>Rue Dénoyez · 650 m · 8 min à pied</span>
       </div>
     </section>
-
-    <!-- ═══ 04 — La rareté ═══ -->
-    <section class="s-rarete" id="rarete">
-      <div class="rarete-pin">
-        <div class="rarete-gauche">
-          <span class="meta numero-section">03 — Rareté</span>
-          <h2 class="titre-section">Le numéro dit la rareté.</h2>
-          <p class="texte-section">Chaque scrap porte son rang : 4, c'est le 4e à l'avoir capturé. Plus il est petit, plus il est rare. Survole les piles.</p>
-          <div class="rarete-lecture" id="rarete-lecture" aria-live="polite">
-            <span class="rarete-n" id="rarete-n">000</span>
-            <div class="rarete-infos">
-              <span class="etiquette etiquette--num" id="rarete-palier">Mythique</span>
-              <strong id="rarete-titre">—</strong>
-              <span class="meta" id="rarete-rang">—</span>
-            </div>
-          </div>
-        </div>
-        <div class="rarete-piles" id="rarete-piles"></div>
-      </div>
-    </section>
-
-    <!-- ═══ 05 — Le scrapbook ═══ -->
-    <section class="s-scrapbook" id="scrapbook">
-      <div class="scrapbook-tete">
-        <div>
-          <span class="meta numero-section">04 — Coller</span>
-          <h2 class="titre-section">Ton scrapbook, ta façon.</h2>
-        </div>
-        <p class="texte-section">C'est le tien : essaie. Attrape les scraps, agrandis-les par le coin, scotche-les, déchire-les, dessine dessus, change le fond. Rien n'est perdu, le morceau arraché reste dans ta collection.</p>
-      </div>
-      <div class="planche fond-papier" id="planche">
-        <div class="planche-fond-suivant" id="planche-fond-suivant"></div>
-        <div class="planche-scraps" id="planche-scraps"></div>
-        <div class="planche-indice meta" id="planche-indice">Glisse pour déplacer</div>
-      </div>
-      <div class="outils" id="outils" role="toolbar" aria-label="Outils du scrapbook">
-        <button class="outil actif" data-outil="deplacer" data-curseur="Déplacer">Déplacer</button>
-        <button class="outil" data-outil="scotch" data-curseur="Scotch">Scotch</button>
-        <div class="outils-scotchs" id="outils-scotchs"></div>
-        <button class="outil" data-outil="dechirer" data-curseur="Déchirer">Déchirer</button>
-        <button class="outil" data-outil="dessiner" data-curseur="Dessiner">Dessiner</button>
-        <div class="outils-crayons" id="outils-crayons"></div>
-        <span class="outils-sep"></span>
-        <div class="outils-fonds" id="outils-fonds"></div>
-        <span class="outils-sep"></span>
-        <button class="outil" data-action="ranger" data-curseur="Ranger">Ranger</button>
-        <button class="outil" data-action="remettre" data-curseur="Recoller">Tout recoller</button>
-      </div>
-    </section>
-
-    <!-- ═══ 06 — Les collections ═══ -->
-    <section class="s-collections" id="collections">
-      <div class="collections-tete">
-        <span class="meta numero-section">05 — Collectionner</span>
-        <h2 class="titre-section">Douze collections à compléter.</h2>
-        <p class="texte-section">Concerts, expos, marchés, fêtes… Chaque collection se termine par un badge et un scrap exclusif. Il en manque un aux Concerts : va le chercher.</p>
-      </div>
-      <div class="collections-corps">
-        <ul class="collections-liste" id="collections-liste"></ul>
-        <div class="collections-vue">
-          <div class="collections-compteur"><span class="collections-n" id="collections-n">7</span><span class="collections-total" id="collections-total">/ 8</span></div>
-          <div class="barre"><i id="collections-barre"></i></div>
-          <p class="meta" id="collections-info">Il manque 1 scrap</p>
-          <div class="collections-grille" id="collections-grille"></div>
-        </div>
-      </div>
-      <!-- Le pack de fin de collection -->
-      <div class="pack-scene" id="pack-scene" aria-hidden="true">
-        <div class="pack-voile"></div>
-        <button class="pack-x" id="pack-x" data-curseur="Fermer" aria-label="Fermer">×</button>
-        <div class="pack-boite">
-          <p class="meta pack-sur">Collection complète</p>
-          <h3 class="pack-titre">Concerts</h3>
-          <div class="pack" id="pack">
-            <div class="pack-carte" id="pack-carte"><div class="pack-carte-int" id="pack-carte-int"></div><i class="pack-holo"></i><i class="pack-reflet"></i></div>
-            <div class="pack-pochette">
-              <div class="pack-languette" id="pack-languette"><span class="meta">Tire</span><i></i></div>
-              <div class="pack-corps"><span class="logo logo--blanc">SCRAP<i></i></span><span class="meta">Pack · Concerts · Belleville</span></div>
-            </div>
-          </div>
-          <p class="meta pack-aide" id="pack-aide">Tire la languette jusqu'au bout →</p>
-          <button class="bouton bouton--contour pack-fermer" id="pack-fermer" data-curseur="Fermer">Fermer</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ═══ 07 — Sortir ═══ -->
-    <section class="s-carte" id="carte">
-      <div class="carte-pin">
-        <div class="carte-texte">
-          <span class="meta numero-section">06 — Sortir</span>
-          <h2 class="titre-section">La carte te montre ce qui manque.</h2>
-          <p class="texte-section">Les affiches repérées autour de toi, celles qui viennent d'être collées, et le chemin à pied jusqu'à la dernière de ta collection.</p>
-          <div class="carte-fiche" id="carte-fiche">
-            <span class="meta"><i class="pastille"></i>Nouveau · à 230 m · 3 min à pied</span>
-            <strong>Affiche de concert</strong>
-            <span>28 rue de Belleville · il te manque celle-ci</span>
-          </div>
-        </div>
-        <div class="carte-svg" id="carte-svg"></div>
-      </div>
-    </section>
-
-    <!-- ═══ 08 — Les affiches vivantes ═══ -->
-    <section class="s-vivantes" id="vivantes">
-      <div class="vivantes-texte">
-        <span class="meta numero-section">07 — Affiches vivantes</span>
-        <h2 class="titre-section">Certaines affiches se réveillent.</h2>
-        <p class="texte-section">Des collectifs publient la version animée en même temps que le papier. SCRAP la reconnaît au scan, sans serveur, et la rejoue. Bouge la souris. Clique dessus.</p>
-        <div class="vivantes-choix" id="vivantes-choix">
-          <button class="puce active" data-vivante="0" data-curseur="Réveiller">Colle fraîche</button>
-          <button class="puce" data-vivante="1" data-curseur="Réveiller">Terrain vague</button>
-        </div>
-      </div>
-      <div class="vivantes-zone">
-        <div class="vivante-scene" id="vivante-scene" data-curseur="Secouer"><span class="meta" style="color:#6B6B67">L'affiche se réveille…</span></div>
-      </div>
-    </section>
-
-    <!-- ═══ 09 — Les engagements ═══ -->
-    <section class="s-principes" id="principes">
-      <span class="meta numero-section">08 — Sans pression</span>
-      <div class="principes-lignes" id="principes-lignes">
-        <p class="principe">Pas de rappel culpabilisant.</p>
-        <p class="principe">Ta position ne quitte pas ton téléphone.</p>
-        <p class="principe">Ton scrapbook est privé par défaut.</p>
-        <p class="principe">On photographie des affiches, jamais des gens.</p>
-      </div>
-      <div class="defilant" aria-hidden="true"><div class="defilant-piste" id="defilant"></div></div>
-    </section>
-
-    <!-- ═══ 10 — Télécharger ═══ -->
-    <section class="s-telecharger" id="telecharger">
-      <div class="final-logo" id="final-logo" aria-label="SCRAP"></div>
-      <p class="final-accroche">Ta ville en morceaux.</p>
-      <div class="final-actions">
-        <button class="bouton bouton--accent bouton--grand" data-telecharger data-curseur="Télécharger">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M7 2h10v20H7zM11 18h2"/></svg>
+    <!-- 10 Fin -->
+    <section class="chap chap-fin" data-chap="fin">
+      <p class="mono num-chap">10 — À toi de jouer</p>
+      <h2 class="titre-l" id="t-fin">Sors. Regarde. Ramasse.</h2>
+      <div class="fin-actions">
+        <a class="bouton" href="../?app" data-curseur="Ouvrir">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M7 2h10v20H7zM11 18h2"/></svg>
           Télécharger sur iPhone
-        </button>
-        <div class="final-qr">
-          <img src="qr.svg" alt="QR code pour ouvrir SCRAP sur ton téléphone">
-          <span class="meta">Scanne avec ton téléphone :<br>l'app s'ouvre direct.</span>
-        </div>
+        </a>
+        <div class="qr"><img src="qr.svg" alt="QR code vers l'app SCRAP"><span class="mono">Scanne pour ouvrir l'app sur ton téléphone</span></div>
       </div>
-      <a class="lien-discret" href="../?app" data-curseur="Ouvrir">Essayer le prototype dans ce navigateur</a>
+      <p class="mono engagement">Sans pression : on photographie des affiches, jamais des gens. Rien n'est arraché pour de vrai.</p>
     </section>
+  </div>
 
-    <footer class="pied">
-      <span class="meta">SCRAP · application fictive · prototype</span>
-      <span class="meta">Workshop « Expériences immersives » · LISAA · Mastère Direction Artistique · 2026</span>
-      <span class="meta">Affiches : moodboard de l'équipe, droits à leurs auteurs</span>
-    </footer>
-  </main>
-
-  <!-- Télécharger -->
-  <div class="modale" id="modale" aria-hidden="true" role="dialog" aria-label="Télécharger SCRAP">
-    <div class="modale-voile" data-fermer></div>
-    <div class="modale-boite">
-      <button class="modale-x" data-fermer data-curseur="Fermer" aria-label="Fermer">×</button>
-      <span class="meta">Télécharger</span>
-      <h3>SCRAP est un prototype.</h3>
-      <p>Il n'est pas sur l'App Store : il s'ouvre dans le navigateur de ton téléphone. Scanne le code, puis « Sur l'écran d'accueil » pour l'avoir comme une vraie app.</p>
-      <img src="qr.svg" alt="QR code">
-      <span class="meta">mustaphajefferson.github.io/experience-immersive</span>
+  <!-- ═══ Le viseur du scan (cadre calé sur les coins de l'affiche 3D) -->
+  <div class="viseur" id="viseur" aria-hidden="true">
+    <svg class="viseur-svg" id="viseur-svg">
+      <polygon class="v-zone" points=""/>
+      <path class="v-coins" d=""/>
+    </svg>
+    <div class="viseur-cadre"><i></i><i></i><i></i><i></i></div>
+    <div class="viseur-haut mono"><span><b class="rec"></b>SCAN · SCRAP</span><span id="v-statut">Recherche des bords…</span><span>ISO 400 · f/1.8</span></div>
+    <div class="viseur-tiers"></div>
+    <div class="viseur-resultat" id="v-resultat">
+      <span class="v-num" id="v-num">N° 004</span>
+      <span class="mono"><b class="pastille">Mythique</b> 4<sup>e</sup> à l'avoir capturée · Mal de Ojo</span>
     </div>
   </div>
+  <div class="flash" id="flash"></div>
+
+  <!-- ═══ Interface fixe -->
+  <header class="entete">
+    <a class="logo" href="#" data-aller="0" data-curseur="Début">SCRAP<i></i></a>
+    <span class="mono entete-milieu" id="entete-titre">L'histoire d'une affiche</span>
+    <div class="entete-droite">
+      <a class="mono lien" href="../vitrine-v1/" data-curseur="Ancienne version">Version 1</a>
+      <a class="bouton bouton--petit" href="#" data-aller="fin" data-curseur="Télécharger">Télécharger</a>
+    </div>
+  </header>
+  <nav class="sommaire" id="sommaire" aria-label="Chapitres"></nav>
+  <div class="progression"><span class="mono" id="prog-n">00</span><i><b id="prog-barre"></b></i><span class="mono">Défile</span></div>
+
+  <main id="histoire" aria-label="L'histoire d'une affiche"></main>
+
+  <div class="grain" aria-hidden="true"></div>
+  <div class="curseur" id="curseur" aria-hidden="true"><i></i><span id="curseur-txt"></span></div>
+  <noscript><p style="padding:40px">Cette vitrine a besoin de JavaScript. <a href="../vitrine-v1/">Version 1</a></p></noscript>
 
   <script src="../vendor/gsap/gsap.min.js"></script>
   <script src="../vendor/gsap/ScrollTrigger.min.js"></script>
-  <script src="../vendor/gsap/Draggable.min.js"></script>
-  <script src="../vendor/gsap/InertiaPlugin.min.js"></script>
   <script src="../vendor/gsap/SplitText.min.js"></script>
-  <script src="../vendor/gsap/Flip.min.js"></script>
-  <script src="../vendor/gsap/DrawSVGPlugin.min.js"></script>
   <script src="../vendor/gsap/ScrambleTextPlugin.min.js"></script>
   <script src="../vendor/gsap/CustomEase.min.js"></script>
   <script src="../vendor/lenis/lenis.min.js"></script>
-  <script src="vitrine.js"></script>
+  <script type="module" src="histoire.js"></script>
 </body>
 </html>

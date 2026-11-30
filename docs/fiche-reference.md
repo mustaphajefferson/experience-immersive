@@ -2,7 +2,7 @@
 
 *À lire au début de chaque nouvelle conversation. C'est la source de vérité du projet : si une décision change, on met cette fiche à jour.*
 
-Dernière mise à jour : 30.11.2026 (vitrine v2 : capture, rareté en piles, scrapbook agrandir/dessiner · app en v13 · plugin Figma en v5)
+Dernière mise à jour : 30.11.2026 (vitrine v2 en 3D, v1 gardée · app en v13 · plugin Figma en v5)
 
 ---
 
@@ -186,21 +186,23 @@ Les quatre existent aussi comme composants du plugin Figma, sous les mêmes noms
 - **Vérification sans Figma :** `node --check figma-plugin/code.js`, puis exécuter `code.js` contre une fausse API Figma pour lister les frames et attraper les tokens inconnus, les icônes inexistantes et les calques au nom par défaut. C'est le seul moyen de contrôler une maquette sans ouvrir le fichier.
 - **Le plugin ne supprime jamais rien** : il crée à droite de l'existant et réutilise les composants de fond (`Fond / Grille`, `Fond / Scrapbook — …`) s'ils sont déjà là.
 
-## 9. La vitrine (ordinateur et tablette)
+## 9. La vitrine (ordinateur)
 
-- **Deux expériences derrière la même adresse.** Téléphone : l'app. Ordinateur et tablette (iPad compris) : la vitrine, `site/vitrine/`, comme le site d'une app qui existerait vraiment. Le choix se fait sur la **taille de l'écran** (le plus petit côté sous 600 px = téléphone), pas de la fenêtre : un iPhone tourné reste sur l'app. `?app` force l'app pour la session ; l'app ajoutée à l'écran d'accueil reste toujours l'app.
-- **Ce n'est pas une maquette de téléphone :** une expérience au défilement qui explique le concept en le faisant essayer. Dix temps :
-  1. **Ouverture** — les 35 affiches se chargent (compteur rouge), puis la page se **déchire** en deux.
-  2. **Le mur** — « Ta ville en morceaux. » posé sur **deux bandes de papier blanc** (lisible même quand une affiche passe derrière), quinze affiches scotchées qu'on peut **attraper et lancer** ; elles suivent la souris en profondeur et se dispersent au défilement.
-  3. **Le constat** — le texte s'allume mot à mot, deux bandes d'affiches glissent en sens contraire.
-  4. **Capturer** (épinglé) — la scène s'ouvre en douceur avant l'épinglage ; *Mal de Ojo* est **de biais** sur un mur clair à points ; le **cadre de détection** part large, tremble, puis se pose sur les **quatre vrais coins** de l'affiche (lus à l'écran à chaque image), crochets, flash, **N° 004 · Mythique** ; le papier **se décolle** (trace de colle) et se pose devant soi comme une carte, tamponné, sans sortir du cadre. Seule l'étape en cours se déplie à gauche : le texte tient toujours dans l'écran.
-  5. **La rareté** (épinglé) — un **paquet** au centre se **trie en quatre piles** (mythique / rare / peu vue / commune), du N° 002 au N° 112 ; le grand numéro à gauche suit la dernière carte posée ; au survol, la carte sort de sa pile et **se creuse**, holo sur les holos. La taille des cartes se calcule pour que la plus haute pile tienne dans l'écran.
-  6. **Le scrapbook jouable** — déplacer et lancer, **agrandir par le coin rouge**, **scotcher** (5 scotchs), **déchirer au geste** (le morceau tombe), **dessiner** à main levée (4 couleurs, effacer), **10 fonds** qui s'ouvrent en cercle depuis le clic, ranger / éparpiller, tout recoller.
-  7. **Les collections** — les 12, avec compteur ; Concerts à 7/8 : « Capturer le dernier » remplit la case, puis le **pack** s'ouvre en **tirant la languette**, et le scrap exclusif sort sous une pluie d'étoiles, puis **suit la souris** (inclinaison, holo, reflet). On sort à tout moment : croix, clic à côté, Échap.
-  8. **Sortir** (épinglé) — la carte de Belleville se dessine, les repères tombent, le chemin à pied se trace.
-  9. **Affiches vivantes** — *Colle fraîche* et *Terrain vague*, **les mêmes fichiers et le même CSS que l'app** (copié au build, préchargés), la souris remplace l'inclinaison, un clic les secoue ; l'arrivée ne se rejoue pas après une secousse.
-  10. **Sans pression** puis **Télécharger** — les engagements, un bandeau qui accélère avec le défilement ; le logo s'assemble lettre par lettre, bouton « Télécharger sur iPhone » (pas le badge Apple, qui est une marque) et **QR code** qui ouvre l'app sur le téléphone.
-- **Outils :** GSAP 3.15 (ScrollTrigger, Draggable, Inertia, SplitText, Flip, DrawSVG, ScrambleText, CustomEase — tous gratuits depuis 2025) et Lenis pour le défilement doux, **dans `site/vendor/`** : rien ne dépend d'un CDN le jour de la soutenance (sauf la police Inter).
-- **Fichiers :** `vitrine/index.html`, `vitrine/vitrine.css`, `vitrine/vitrine.js`, `vitrine/qr.svg`. `vitrine/vivantes.css` est **généré** par `site/tools/build.py` à partir de `css/app.css` (bloc des affiches vivantes) : on ne le modifie pas à la main.
-- **Si on change l'adresse du site**, régénérer le QR : `python3 -c "import qrcode, qrcode.image.svg; qrcode.make('URL', image_factory=qrcode.image.svg.SvgPathImage, box_size=10, border=1).save('site/vitrine/qr.svg')"`.
+- **Deux expériences derrière la même adresse.** Téléphone et tablette (écran tactile) : l'app. Ordinateur (souris ou pavé tactile) : la vitrine, `site/vitrine/`. Le choix se fait sur l'**écran et le pointeur** (`hover: hover` et `pointer: fine`), pas sur la fenêtre. `?app` force l'app, `?vitrine` force la vitrine (pour la montrer sur une tablette).
+- **v2 (depuis le 30.11.2026) : l'histoire d'une affiche**, en 3D au défilement. Une seule scène WebGL plein écran (Three.js) pilotée par une timeline GSAP ; le texte vit **devant** la 3D (titres) et **derrière** (chiffres et logo géants). Le fil rouge : *Mal de Ojo*. Dix chapitres :
+  1. **La ville** — compteur de chargement, puis ~45 affiches flottent en 3D autour de « Ta ville en morceaux. », bougent avec la souris, et se collent au mur au défilement.
+  2. **Le constat** — travelling le long du mur de nuit ; la souris est une **lampe de poche** ; les affiches perdent leur couleur au passage de la caméra.
+  3. **Le regard** — « Sauf une. » : *Mal de Ojo* garde ses couleurs, la lumière va vers elle, la caméra s'approche.
+  4. **Le scan** — viseur photo plein écran ; le cadre rouge part large, tremble et se cale sur les **quatre vrais coins** de l'affiche 3D ; une grille descend sur le papier (shader) ; flash ; **N° 004 · Mythique**.
+  5. **Le scrap** — « Arrache-la. » : le papier **s'enroule depuis le coin** (shader), se détache et vole ; le mur et les autres affiches tombent dans le noir ; le fond s'ouvre en cercle sur du papier blanc.
+  6. **La rareté** — la carte devient **holographique** (suit la souris), se retourne (dos : fiche du scrap et échelle de rareté) ; « 004 » géant en contour derrière.
+  7. **Les collections** — les 7 autres affiches Concerts arrivent en grille, la carte se range dans la case vide : 7/8 → 8/8, éclats de carrés, tampon « Collection complète ».
+  8. **Ton mur** — un rideau rouge monte, les cartes se scotchent en collage, « TON MUR » géant derrière.
+  9. **Sortir** — la caméra bascule au-dessus du plan de Belleville ; les cartes s'y plantent comme des panneaux ; toi (point rouge), le chemin rouge se trace jusqu'au scrap qui manque.
+  10. **À toi** — la nuit revient en cercle ; il reste ta carte holo, le logo SCRAP géant derrière, « Sors. Regarde. Ramasse. », bouton Télécharger et QR code.
+- **Interface :** sommaire des chapitres en bas à gauche (on peut sauter), barre de progression, titre du chapitre en haut, lien vers la **version 1**.
+- **La v1 est gardée telle quelle** dans `site/vitrine-v1/` (en ligne à `/vitrine-v1/`) : affiches à attraper, capture épinglée, rareté en piles, scrapbook jouable, pack, carte, affiches vivantes.
+- **Outils :** Three.js 0.170 (`site/vendor/three/`), GSAP 3.15 (ScrollTrigger, SplitText, ScrambleText, CustomEase…) et Lenis, **tous en local** : rien ne dépend d'un CDN le jour de la soutenance (sauf la police Inter).
+- **Fichiers v2 :** `vitrine/index.html`, `vitrine/vitrine.css`, `vitrine/histoire.js` (récit, caméra, timeline), `vitrine/gl.js` (shaders et textures dessinées), `vitrine/qr.svg`. Les temps du récit sont dans l'objet `T` en haut de `histoire.js` (un temps ≈ 0,9 écran de défilement).
+- **Si on change l'adresse du site**, régénérer le QR : `python3 -c "import qrcode, qrcode.image.svg; qrcode.make('URL', image_factory=qrcode.image.svg.SvgPathImage, box_size=10, border=1).save('site/vitrine/qr.svg')"` (et copier dans `site/vitrine-v1/`).
 

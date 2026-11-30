@@ -12,9 +12,9 @@
   <meta name="apple-mobile-web-app-title" content="SCRAP">
   <script>
     /* Deux expériences derrière la même adresse :
-     * - téléphone : l'app SCRAP ;
-     * - ordinateur et tablette : la vitrine (vitrine/).
-     * On décide sur la taille de l'écran (pas de la fenêtre), pour qu'un iPhone
+     * - téléphone et tablette (écran tactile) : l'app SCRAP ;
+     * - ordinateur (souris ou pavé tactile) : la vitrine (vitrine/), faite pour la souris.
+     * On décide sur l'écran et le pointeur (pas la fenêtre), pour qu'un iPhone
      * tourné à l'horizontale reste sur l'app. ?app force l'app pour la session,
      * et l'app ajoutée à l'écran d'accueil reste toujours l'app. */
     (function () {
@@ -22,7 +22,8 @@
       try { if (force) sessionStorage.setItem("scrap-app", "1"); force = force || sessionStorage.getItem("scrap-app") === "1"; } catch (e) {}
       var autonome = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone;
       var petit = Math.min(screen.width, screen.height) < 600;
-      if (!petit && !force && !autonome) location.replace("vitrine/");
+      var souris = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
+      if (souris && !petit && !force && !autonome) location.replace("vitrine/");
     })();
   </script>
   <link rel="manifest" href="manifest.webmanifest">

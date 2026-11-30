@@ -111,9 +111,12 @@ def main() -> None:
     if debut > 0 and fin > debut:
         debut = app_css.rfind("/*", 0, debut)
         fin = app_css.rfind("/*", 0, fin)
-        (SITE / "vitrine" / "vivantes.css").write_text(
-            "/* Généré par site/tools/build.py : copie du CSS des affiches vivantes de css/app.css */\n" + app_css[debut:fin],
-            encoding="utf-8")
+        # la vitrine v1 (sauvegarde) en a besoin ; la v2 n'en dépend plus
+        for dossier in ("vitrine", "vitrine-v1"):
+            if (SITE / dossier).is_dir():
+                (SITE / dossier / "vivantes.css").write_text(
+                    "/* Généré par site/tools/build.py : copie du CSS des affiches vivantes de css/app.css */\n" + app_css[debut:fin],
+                    encoding="utf-8")
     print(f"tokens.css et vitrine/vivantes.css générés ; affiches copiées dans {cible.relative_to(RACINE)}")
 
 
