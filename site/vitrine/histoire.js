@@ -1,13 +1,15 @@
 /* SCRAP — vitrine v2 · l'histoire d'une affiche
  * Une seule scène 3D, fixe, pilotée par une timeline au défilement (GSAP ScrollTrigger + Lenis).
- * Fil rouge : l'affiche « Seb Radix ». Elle tourne dans un tourbillon d'affiches (qu'on fait tourner
- * à la souris), se colle au mur de nuit, se fait scanner, s'arrache en entier, devient une carte holo,
- * complète une collection, se pose sur ton mur (qui révèle le quartier), se plante sur le plan de
- * Belleville. À la fin, un mur d'affiches couvre l'écran : on l'arrache pour découvrir SCRAP.
+ * Fil rouge : l'affiche « Seb Radix ». Au début, la ville est en morceaux : des centaines de bouts
+ * d'affiches déchirées flottent ; la souris souffle dessus, un appui recolle une affiche entière.
+ * Au défilement, chaque morceau file à sa place et le mur se recompose. L'affiche se fait scanner,
+ * s'arrache, devient une carte holo, complète une collection, se pose sur ton mur (qui révèle le
+ * quartier), se plante sur le plan de Belleville. À la fin, les morceaux reviennent former un QR
+ * code qui se scanne vraiment : chaque module cache un bout d'affiche qu'on retourne au survol.
  * Règle des textes animés : leur état de départ est posé dès la création de la timeline
  * (immediateRender), sinon le mot s'affiche, disparaît, puis remonte. */
 import * as THREE from "three";
-import { materielAffiche, materielMur, materielPlan, poussiere, mosaique, murArrache, texture, textureMur, dosAnime, texturePlan, textureReste, textureMedaille } from "./gl.js";
+import { materielAffiche, materielMur, materielPlan, poussiere, mosaique, morceaux, codeQR, texture, textureMur, textureFeuille, dosAnime, texturePlan, textureReste, textureMedaille } from "./gl.js";
 
 gsap.registerPlugin(ScrollTrigger, SplitText, ScrambleTextPlugin, CustomEase);
 history.scrollRestoration = "manual";
@@ -55,12 +57,13 @@ const ANISO = renderer.capabilities.getMaxAnisotropy();
 
 /* ═════════ État animé par la timeline */
 const cam = { x: 0, y: 0, z: 14, lx: 0, ly: 0, lz: 0, par: 1, secousse: 0 };
-const monde = { nuit: 0, mur: 0, grisX: -30, dim: 0, chute: 0, lumAuto: 0, apparition: 0, phares: 0, poussiere: 1 };
+const monde = { nuit: 0, mur: 0, grisX: -30, dim: 0, chute: 0, lumAuto: 0, apparition: 0, colle: 0, phares: 0, poussiere: 1 };
 const h = { libre: 0, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, s: 1, curl: 0, wave: 0, scan: 0, scanOn: 0, lock: 0, holo: 0, dos: 0, dosP: 0, flash: 0, glow: 0, couleur: 0, tilt: 0, alpha: 1, scotch: 0 };
 const det = { v: 0, d: 0, lock: 0 };
-const fx = { plan: 0, planVis: 0, route: 0, toi: 0, cible: 0, vide: 0, balaye: -99, quartier: 0, vie: 0, reste: 0, murIn: 0, dechire: 0, etiq: { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0 } };
+const fx = { plan: 0, planVis: 0, route: 0, toi: 0, cible: 0, vide: 0, balaye: -99, quartier: 0, vie: 0, reste: 0, feuille: 0, qr: 0, tampon: 0, etiq: { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0 } };
 const md = { x: 0, y: 6, z: 1, ry: 0, rx: 0, s: 0.6, a: 0 };
-const vortex = { angle: 0, vitesse: 0.12, tient: false, dernierX: 0, bouge: 0, cible: null };
+// l'ouverture : la souris (vitesse lissée), l'affiche qu'on recolle en appuyant
+const ouv = { tient: false, cible: -1, vx: 0, vy: 0, dx: 0, dy: 0 };
 
 /* ═════════ Chargement */
 const gestion = new THREE.LoadingManager();
@@ -93,7 +96,7 @@ function demarrer(json, photoMur) {
   const poussieres = poussiere(600);
   scene.add(poussieres);
 
-  /* ─── Les affiches : un tourbillon au début, un collage sur le mur ensuite */
+  /* ─── Les affiches du mur (elles naissent des morceaux de l'ouverture) */
   const fentes = [];
   for (let x = -17; x < 15.5; x += hasard(1.15, 1.45)) {
     const n = hasard() < 0.5 ? 2 : 3;
@@ -112,13 +115,11 @@ function demarrer(json, photoMur) {
     return best;
   });
   let ki = 0;
-  const N_TOUR = fentes.length + 1;
-  const tour = (i) => ({ theta: (i / N_TOUR) * Math.PI * 2 * 2.3 + hasard(-0.15, 0.15), yv: lerp(-4.0, 4.0, i / N_TOUR) + hasard(-0.3, 0.3), r: hasard(5.6, 7.4), rx: hasard(-0.25, 0.25), rz: hasard(-0.3, 0.3) });
   const affiches = fentes.map((f, i) => {
     const k = f.cle || MUR_CLES[ki++ % MUR_CLES.length], r = RATIO(k);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(f.h * r, f.h, 8, 8), materielAffiche(textures[k], f.h * r, f.h));
     scene.add(m);
-    return { m, k, w: f.h * r, hh: f.h, t: 0, flip: 0, survol: 0, ...tour(i), mur: { x: f.x, y: f.y, z: 0.001 + (i % 7) * 0.004, rz: f.rz }, phase: hasard(0, 6.28), delai: hasard(0, 0.45), tourne: hasard(-2, 2) };
+    return { m, k, w: f.h * r, hh: f.h, mur: { x: f.x, y: f.y, z: 0.001 + (i % 7) * 0.004, rz: f.rz }, phase: hasard(0, 6.28), delai: hasard(0, 0.45), tourne: hasard(-2, 2) };
   });
   const etiquetees = cibles.map((i) => affiches[i]);
 
@@ -129,7 +130,7 @@ function demarrer(json, photoMur) {
   heros.material.uniforms.uDos.value = dos.texture;
   heros.renderOrder = 5;
   scene.add(heros);
-  const hp = { m: heros, k: HEROS, w: HW, hh: HH, t: 0, flip: 0, survol: 0, ...tour(N_TOUR - 1), theta: 0.5, yv: -0.6, r: 6.4, mur: { x: 3, y: 0.15, z: 0.06, rz: -0.02 }, phase: 1, delai: 0.2 };
+  const hp = { m: heros, k: HEROS, w: HW, hh: HH, mur: { x: 3, y: 0.15, z: 0.06, rz: -0.02 }, phase: 1, delai: 0.2 };
   const HEROS_MUR = hp.mur;
   const reste = new THREE.Mesh(new THREE.PlaneGeometry(HW, HH), materielAffiche(textureReste(textures[HEROS].image, RATIO(HEROS)), HW, HH));
   reste.material.uniforms.uAlphaTex.value = 1;
@@ -215,15 +216,15 @@ function demarrer(json, photoMur) {
   cible.position.set(cx, PY, cz);
   scene.add(cible);
 
-  /* ─── L'atlas des affiches (pour la mosaïque du quartier et le mur final) */
+  /* ─── L'atlas des affiches (pour les morceaux, la mosaïque du quartier et le code de la fin) */
   const cles = aCharger.filter((k) => textures[k].image);
-  const atlasC = document.createElement("canvas"); atlasC.width = atlasC.height = 2048;
-  const ax = atlasC.getContext("2d"), CELL = 2048 / 6;
+  const ATLAS = 3072, atlasC = document.createElement("canvas"); atlasC.width = atlasC.height = ATLAS;
+  const ax = atlasC.getContext("2d"), CELL = ATLAS / 6, celluleDe = {};
   const cellules = cles.slice(0, 36).map((k, i) => {
     const img = textures[k].image, r = RATIO(k), hgt = CELL - 8, wid = Math.min(CELL - 8, hgt * r);
     const x0 = (i % 6) * CELL + (CELL - wid) / 2, y0 = Math.floor(i / 6) * CELL + 4;
     ax.drawImage(img, x0, y0, wid, hgt);
-    return { cell: [x0 / 2048, 1 - (y0 + hgt) / 2048, wid / 2048, hgt / 2048], ratio: wid / hgt };
+    return (celluleDe[k] = { cell: [x0 / ATLAS, 1 - (y0 + hgt) / ATLAS, wid / ATLAS, hgt / ATLAS], ratio: wid / hgt });
   });
   const atlas = texture(atlasC);
   const auHasard = () => cellules[Math.floor(hasard(0, cellules.length))];
@@ -243,18 +244,73 @@ function demarrer(json, photoMur) {
   const cadreMur = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-3.9, -1.65], [4.85, -1.65], [4.85, 2.65], [-3.9, 2.65]].map(([a, b]) => new THREE.Vector3(a, b, 0.5))), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 }));
   scene.add(cadreMur);
 
-  /* ─── Le mur final, qui couvre l'écran ; on l'arrache pour découvrir SCRAP */
-  const donneesF = [], autoF = [];
-  for (let couche = 0; couche < 2; couche++) {
-    for (let y = -4.6; y <= 4.7; y += 0.74) for (let x = -10.5; x <= 10.6; x += 0.62) {
-      const c = auHasard(), px = x + hasard(-0.18, 0.18) + (couche ? 0.31 : 0), py = y + hasard(-0.15, 0.15) + (couche ? 0.37 : 0);
-      donneesF.push({ aPos: [px, py, couche * 0.02 + hasard(0, 0.25)], aCell: c.cell, aRatio: c.ratio, aEch: hasard(1.0, 1.35), aRot: hasard(-0.22, 0.22), aDel: hasard(0, 0.6), aDir: hasard(-1, 1), aK: 0 });
-      autoF.push(Math.hypot(px * 0.8, py) / 11 + hasard(0, 0.12));
+  /* ─── Les morceaux de l'ouverture : chaque affiche du mur découpée en fragments déchirés */
+  const toutes = [...affiches, hp];
+  const donneesM = [], posterDe = [], locaux = [], parAffiche = toutes.map(() => []);
+  const rangs = toutes.map((_, i) => i).sort(() => hasard() - 0.5);
+  toutes.forEach((p, pi) => {
+    const c = celluleDe[p.k].cell, ny = 5, nx = Math.max(2, Math.round((ny * p.w) / p.hh)), fw = p.w / nx, fh = p.hh / ny;
+    const cr = Math.cos(p.mur.rz), sr = Math.sin(p.mur.rz), rang = p === hp ? 0 : rangs[pi] + 1;
+    const amas = [hasard(-8, 8), hasard(-4.5, 4.5), hasard(-4, 4.5)];
+    for (let iy = 0; iy < ny; iy++) for (let ix = 0; ix < nx; ix++) {
+      const lx = (-0.5 + (ix + 0.5) / nx) * p.w, ly = (-0.5 + (iy + 0.5) / ny) * p.hh;
+      parAffiche[pi].push(donneesM.length); posterDe.push(pi); locaux.push([lx, ly]);
+      donneesM.push({
+        aMur: [p.mur.x + cr * lx - sr * ly, p.mur.y + sr * lx + cr * ly, p.mur.z + 0.012],
+        aTas: [2.7 + lx * 1.35 + (rang % 5 - 2) * 0.03, -0.1 + ly * 1.35 + (rang % 3 - 1) * 0.03, 2 + rang * 0.004],
+        aNuage: [lerp(hasard(-9.5, 9.5), amas[0], 0.35), lerp(hasard(-5.2, 5.2), amas[1], 0.35), lerp(hasard(-5, 5.5), amas[2], 0.35)],
+        aRot: [hasard(-0.55, 0.55), hasard(-0.55, 0.55), hasard(-3.1, 3.1)], aW: [hasard(-0.12, 0.12), hasard(-0.12, 0.12), hasard(-0.25, 0.25)],
+        aPh: [hasard(0, 6.28), hasard(0, 6.28), hasard(0, 6.28)], aTaille: [fw, fh],
+        aCell: [c[0] + (ix / nx) * c[2], c[1] + (iy / ny) * c[3], c[2] / nx, c[3] / ny],
+        aDivers: [p.mur.rz, clamp(((p.mur.x + 17) / 32) * 0.6 + hasard(0, 0.4), 0, 1), hasard(0, 100)],
+      });
     }
-  }
-  const murFin = murArrache(atlas, donneesF);
-  scene.add(murFin.mesh);
-  const N_F = donneesF.length, kF = murFin.attrK.array, debutF = new Float32Array(N_F).fill(1e9), posF = donneesF.map((d) => d.aPos);
+  });
+  const morc = morceaux(atlas, donneesM);
+  morc.mesh.renderOrder = 4;
+  scene.add(morc.mesh);
+  const NM = donneesM.length, uMo = morc.mesh.material.uniforms;
+  const mOff = morc.attrs.aOff.array, mSpin = morc.attrs.aSpin.array, mTient = morc.attrs.aTient.array;
+  const mVit = new Float32Array(NM * 3), mSpinV = new Float32Array(NM), mEcran = new Float32Array(NM * 2), mVif = donneesM.map(() => hasard(0.6, 1.4));
+  const libre = (i, temps, out) => {
+    const d = donneesM[i];
+    out[0] = d.aNuage[0] + Math.sin(temps * 0.31 + d.aPh[0]) * 0.55 + mOff[i * 3];
+    out[1] = d.aNuage[1] + Math.sin(temps * 0.23 + d.aPh[1]) * 0.4 + mOff[i * 3 + 1];
+    out[2] = d.aNuage[2] + Math.cos(temps * 0.27 + d.aPh[2]) * 0.5 + mOff[i * 3 + 2];
+    return out;
+  };
+
+  /* ─── Le code de la fin : un QR code (vers l'app) fait de morceaux d'affiches, sur une feuille collée */
+  const QR = ["11111110011100101101111110111000001111111","10000010111001000000001010001111101000001","10111010011110100011001101010110001011101","10111010001101101010001100110011001011101","10111010010001010011010100111110001011101","10000010101010101010010101001001001000001","11111110101010101010101010101010101111111","00000000101101110010111100011111000000000","00001111010001110101001000111101101100010","11111000111000110001101100011100001111001","10011110100000111110011111010010100000001","00100000100100111110100110011111101111000","01100111110010011011011110100100010000000","01001100001001000010101000000010001111111","01100110101011000010010111110100011111001","11110100011010010111001100100101000001011","00111110100110010000000000010101000101001","01001000110000000000000000011110011110101","10100011010001000000000000110100101101001","01010000110101010000000000011110110101011","00001111010101100000000001110101010001001","01111001110100000000000001011000001110101","10110111010001110000000000010110000001001","01101000001011110000000001000111000110001","01100111000011000000000001000101100001001","11100001011010110011011000011100101110101","00000111011010100111101100111010100110001","11011101011101001001001001010101101011010","00001111011100111110000111000110010000011","11101100011000001110110111010010001111001","00101010101011100001000000110110110000101","00000000111100000001101101010110110001011","11010011010001111010100000000101111111010","00000000110111001000100010111001100011101","11111110100000000100011110011011101010101","10000010110000010111101000001101100010011","10111010101110000101110111000101111111000","10111010001001101011010111011010000100011","10111010010000110111111011111001110001011","10000010010001111001001110100111101101011","11111110001100100000111001011100110111010"];
+  const NQ = QR.length, SQ = 5.0, MQ = SQ / (NQ + 8), QX = 2.35, QY = -0.12;
+  const donneesC = [], posC = [];
+  QR.forEach((ligne, r) => [...ligne].forEach((v, c) => {
+    if (v !== "1") return;
+    const x = QX + (c - (NQ - 1) / 2) * MQ, y = QY - (r - (NQ - 1) / 2) * MQ, cel = cellules[Math.floor(hasard(0, cellules.length))], su = 0.22, sv = su * cel.ratio;
+    posC.push([x, y]);
+    donneesC.push({ aCible: [x, y, 0.025], aDepart: [hasard(-9, 9), hasard(-6, 6), hasard(-4, 6)], aRot: [hasard(-3, 3), hasard(-3, 3), hasard(-3, 3)],
+      aCell: [cel.cell[0] + hasard(0, 1 - su) * cel.cell[2], cel.cell[1] + hasard(0, 1 - sv) * cel.cell[3], su * cel.cell[2], sv * cel.cell[3]],
+      aDel: hasard(0, 0.5) + (Math.hypot(x - QX, y - QY) / SQ) * 0.15 });
+  }));
+  const code = codeQR(atlas, donneesC);
+  code.mesh.material.uniforms.uTaille.value = MQ;
+  code.mesh.renderOrder = 6;
+  scene.add(code.mesh);
+  const NC = donneesC.length, cEtat = code.attrs.aEtat.array, cDernier = new Float32Array(NC).fill(-99);
+  const feuille = new THREE.Mesh(new THREE.PlaneGeometry(SQ * 1.03, SQ * 1.03, 24, 24), materielAffiche(textureFeuille(), SQ * 1.03, SQ * 1.03));
+  feuille.material.uniforms.uAlphaTex.value = 1;
+  feuille.material.uniforms.uRayon.value = 0.5;
+  feuille.position.set(QX, QY, 0);
+  feuille.renderOrder = 5;
+  scene.add(feuille);
+  const fe = { scotch: 0 };
+  const scotchFeuille = scotcher(feuille, SQ * 0.9, SQ * 1.03);
+  // le carré rouge de SCRAP, tamponné au centre du code
+  const tampon = new THREE.Mesh(new THREE.PlaneGeometry(MQ * 7, MQ * 7), new THREE.MeshBasicMaterial({ color: 0xff0000, transparent: true, opacity: 0 }));
+  tampon.position.set(QX, QY, 0.03);
+  tampon.renderOrder = 7;
+  scene.add(tampon);
+  let prochainBalayage = 0, balayage = -99;
 
   /* ═════════ Les textes */
   const lignes = (el) => new SplitText(el, { type: "lines", mask: "lines", linesClass: "ligne-int" }).lines;
@@ -262,7 +318,7 @@ function demarrer(json, photoMur) {
   const TX = {
     ville: lettres($("#t-ville")), passes: lignes($("#t-passes")), plus: lignes($("#t-plus")), sauf: lettres($("#t-sauf")), oeil: lignes($("#t-oeil")),
     arrache: lettres($("#t-arrache")), arracheSous: lignes($("#t-arrache-sous")), rarete: lignes($("#t-rarete")), collection: lignes($("#t-collection")),
-    mur: lignes($("#t-mur")), quartier: lettres($("#t-quartier")), quartierSous: lignes($("#t-quartier-sous")), sortir: lignes($("#t-sortir")),
+    mur: lignes($("#t-mur")), quartier: lettres($("#t-quartier")), quartierSous: lignes($("#t-quartier-sous")), sortir: lignes($("#t-sortir")), fin: lignes($("#t-fin")),
   };
   const sec = (n) => $(`.chap[data-chap="${n}"]`);
   const ETIQ = $$("#etiquettes .etiquette");
@@ -290,15 +346,14 @@ function demarrer(json, photoMur) {
     .fromTo(id, { clipPath: de }, { clipPath: vers, duration: d, ease: "power3.inOut" }, t);
   gsap.set(".rideau", { visibility: "hidden" });
 
-  // 01 — LA VILLE : le tourbillon se pose sur le mur, la nuit tombe
+  // 01 — LA VILLE : chaque morceau file à sa place, le mur se recompose, puis la nuit tombe
   tl.to(TX.ville, { yPercent: -118, duration: 0.4, stagger: 0.01, ease: "power2.in" }, 0.12)
     .to(".chap-ville .surtitre, #ville-aide", { opacity: 0, duration: 0.25 }, 0.12)
     .to(sec("ville"), { autoAlpha: 0, duration: 0.15, ease: "none" }, 0.55)
-    .to(affiches, { t: 1, duration: 1.0, stagger: { each: 0.022, from: "random" }, ease: "power3.inOut" }, 0.25)
-    .to(hp, { t: 1, duration: 1.0, ease: "power3.inOut" }, 0.8)
+    .to(monde, { colle: 1, duration: 0.95, ease: "none" }, 0.15)
     .to(cam, { x: -5.2, y: 0, z: 7.4, lx: -5.2, ly: 0, lz: 0, duration: 2.0, ease: "power2.inOut" }, 0.3)
-    .to(monde, { mur: 1, duration: 0.8, ease: "none" }, 0.9)
-    .to(monde, { nuit: 1, duration: 1.2, ease: "none" }, 0.8)
+    .to(monde, { mur: 1, duration: 0.6, ease: "none" }, 0.35)
+    .to(monde, { nuit: 1, duration: 1.0, ease: "none" }, 1.1)
     .to(monde, { phares: 1, duration: 0.4, ease: "none" }, 1.8);
   montre("passes", T.passes + 0.2);
   entre(TX.passes, T.passes + 0.25, 0.6, 0.08);
@@ -500,7 +555,7 @@ function demarrer(json, photoMur) {
   tl.to("#fiche", { opacity: 0, duration: 0.25 }, T.fin - 0.3);
   cache("sortir", T.fin - 0.05);
 
-  // 10 — À TOI : un mur d'affiches recouvre tout ; on l'arrache (souris ou défilement) et SCRAP apparaît dessous
+  // 10 — À TOI : les morceaux reviennent une dernière fois et forment un QR code qui se scanne vraiment
   const F = T.fin;
   tl.to(fx, { planVis: 0, toi: 0, cible: 0, duration: 0.4 }, F)
     .to(fx, { route: 0, duration: 0.4, ease: "power2.in" }, F)
@@ -508,69 +563,72 @@ function demarrer(json, photoMur) {
     .to(h, { alpha: 0, y: "-=1.5", duration: 0.5, ease: "power2.in" }, F + 0.05)
     .set("#dessous", { visibility: "visible" }, F + 0.1)
     .fromTo("#dessous", { clipPath: "inset(0% 0% 100% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.6, ease: "power3.inOut" }, F + 0.1)
-    .fromTo("#dessous-logo, #t-fin, #fin-actions", { opacity: 0 }, { opacity: 1, duration: 0.01 }, F + 1.1)
     .to(ROOT, { "--encre": "#FFFFFF", "--encre-2": "rgba(255,255,255,.78)", duration: 0.3, ease: "none" }, F + 0.3)
-    .to(cam, { x: 0, y: 0, z: 10, lx: 0, ly: 0, lz: 0, par: 0.12, duration: 0.9, ease: "power3.inOut" }, F)
-    .to(fx, { murIn: 1, duration: 1.0, ease: "none" }, F + 0.35)
-    .fromTo(cam, { secousse: 0.6 }, { secousse: 0, duration: 0.6, immediateRender: false }, F + 0.9);
-  montre("fin", F + 1.25);
-  tl.fromTo(".indice-fin", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.3, ease: "back.out(2)" }, F + 1.3)
-    .to(fx, { dechire: 1, duration: 2.0, ease: "power1.in" }, F + 1.5)
-    .to(".indice-fin", { opacity: 0, duration: 0.3 }, F + 2.4);
-  cache("fin", F + 2.7);
-  tl.fromTo("#dessous-logo span", { scale: 0.86 }, { scale: 1, duration: 1.5, ease: "power2.out" }, F + 1.6)
-    .to({}, { duration: 0.01 }, T.FIN);
+    .to(cam, { x: 0, y: 0, z: 10, lx: 0, ly: 0, lz: 0, par: 0.1, duration: 0.9, ease: "power3.inOut" }, F)
+    // la feuille claque sur le mur et se fait scotcher, puis les morceaux arrivent de partout
+    .to(fx, { feuille: 1, duration: 0.5, ease: "claque" }, F + 0.4)
+    .to(fe, { scotch: 1, duration: 0.3, ease: "power2.out" }, F + 0.85)
+    .to(fx, { qr: 1, duration: 1.3, ease: "none" }, F + 0.7)
+    .fromTo(cam, { secousse: 0.4 }, { secousse: 0, duration: 0.4, immediateRender: false }, F + 1.95)
+    .to(fx, { tampon: 1, duration: 0.35, ease: "claque" }, F + 2.0)
+    .fromTo("#dessous-logo span", { yPercent: 105 }, { yPercent: 0, duration: 0.6, ease: "expo.out" }, F + 0.6);
+  entre(TX.fin, F + 0.8);
+  apparait("#fin-actions, #fin-scan", F + 1.1);
+  tl.to({}, { duration: 0.01 }, T.FIN);
 
   /* ─── Le défilement pilote la timeline */
   const st = ScrollTrigger.create({ trigger: histoire, start: "top top", end: "bottom bottom", scrub: REDUIT ? true : 1.1, animation: tl });
   const yDe = (t) => st.start + (t / T.FIN) * (st.end - st.start);
 
-  /* ═════════ Souris : lampe de poche, tourbillon, survol, arrachage */
+  /* ═════════ Souris : vent et recollage (ouverture), lampe de poche (nuit), code à retourner (fin) */
   const souris = { x: 0, y: 0, sx: 0, sy: 0, px: innerWidth / 2, py: innerHeight / 2 };
   const lampe = new THREE.Vector2(), rayon = new THREE.Raycaster(), ndc = new THREE.Vector2(), murPlan = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), point = new THREE.Vector3(), pointBrut = new THREE.Vector3();
+  const planTient = new THREE.Plane(new THREE.Vector3(0, 0, 1), -4.5), pointTient = new THREE.Vector3();
   const VERS_HEROS = new THREE.Vector2(HEROS_MUR.x, HEROS_MUR.y);
   const curseur = $("#curseur"), curseurTxt = $("#curseur-txt");
   const cX = gsap.quickTo(curseur, "x", { duration: 0.25, ease: "power3" }), cY = gsap.quickTo(curseur, "y", { duration: 0.25, ease: "power3" });
-  let survolDom = null, survolAffiche = null, ouvert = false;
+  let survolDom = null, ouvert = false, proche = -1, procheD = 1e9;
   const enOuverture = () => ouvert && tl.time() < 0.12;
-  const enFin = () => tl.time() > T.fin + 1.0;
+  const enFin = () => tl.time() > T.fin + 1.9;
+  const tmpA = [0, 0, 0];
   addEventListener("pointermove", (e) => {
-    souris.x = (e.clientX / innerWidth) * 2 - 1; souris.y = -((e.clientY / innerHeight) * 2 - 1); souris.px = e.clientX; souris.py = e.clientY;
+    souris.x = (e.clientX / innerWidth) * 2 - 1; souris.y = -((e.clientY / innerHeight) * 2 - 1);
+    ouv.dx += e.clientX - souris.px; ouv.dy += e.clientY - souris.py;
+    souris.px = e.clientX; souris.py = e.clientY;
     cX(e.clientX); cY(e.clientY);
-    if (vortex.tient) { const dx = e.clientX - vortex.dernierX; vortex.dernierX = e.clientX; vortex.angle += dx * 0.006; vortex.vitesse = dx * 0.35; vortex.bouge += Math.abs(dx); }
-    // à la fin, la souris arrache les affiches sur son passage
-    if (enFin()) {
-      ndc.set(souris.x, souris.y);
-      rayon.setFromCamera(ndc, camera);
-      if (rayon.ray.intersectPlane(murPlan, pointBrut)) {
-        const maintenant = performance.now() / 1000;
-        for (let i = 0; i < N_F; i++) {
-          if (debutF[i] < 1e8) continue;
-          const dx = posF[i][0] - pointBrut.x, dy = posF[i][1] - pointBrut.y;
-          if (dx * dx + dy * dy < 0.75) debutF[i] = maintenant + Math.random() * 0.08;
-        }
-      }
-    }
   });
+  // appuyer : l'affiche du morceau le plus proche se recolle sous la souris
   addEventListener("pointerdown", (e) => {
     if (!enOuverture() || e.target.closest("a, button")) return;
-    vortex.tient = true; vortex.dernierX = e.clientX; vortex.bouge = 0; vortex.cible = survolAffiche;
+    let P = proche >= 0 && procheD < 260 ? posterDe[proche] : -1;
+    if (P < 0 || toutes[P] === hp) P = Math.floor(hasard(0, toutes.length - 1));
+    ouv.tient = true; ouv.cible = P;
+    const temps = horloge.getElapsedTime();
+    parAffiche[P].forEach((i) => { if (mTient[i * 4 + 3] < 0.01) { libre(i, temps, tmpA); mTient.set(tmpA, i * 4); } });
     curseur.classList.add("tient");
   });
-  addEventListener("pointerup", () => {
-    if (!vortex.tient) return;
-    vortex.tient = false;
+  // lâcher : elle éclate de nouveau
+  const lacher = () => {
+    if (!ouv.tient) return;
+    ouv.tient = false;
     curseur.classList.remove("tient");
-    const p = vortex.cible; // l'affiche sous la souris au moment du clic (le survol est suspendu pendant l'appui)
-    if (vortex.bouge < 6 && p) gsap.to(p, { flip: Math.round(p.flip) + 1, duration: 1.1, ease: "power3.inOut" });
-    vortex.cible = null;
-  });
+    const temps = horloge.getElapsedTime(), P = ouv.cible;
+    parAffiche[P].forEach((i, n) => {
+      const w = mTient[i * 4 + 3];
+      libre(i, temps, tmpA);
+      for (let a = 0; a < 3; a++) { const vu = lerp(tmpA[a], mTient[i * 4 + a], w); mOff[i * 3 + a] += vu - tmpA[a]; mTient[i * 4 + a] = vu; }
+      const [lx, ly] = locaux[i], l = Math.hypot(lx, ly) + 0.2, f = hasard(3, 7);
+      mVit[i * 3] += (lx / l) * f; mVit[i * 3 + 1] += (ly / l) * f; mVit[i * 3 + 2] += hasard(-2, 4);
+      mSpinV[i] += hasard(-9, 9);
+    });
+  };
+  addEventListener("pointerup", lacher);
   document.addEventListener("pointerover", (e) => { survolDom = e.target.closest("[data-curseur]"); });
   const majCurseur = () => {
     let txt = "";
     if (survolDom) txt = survolDom.dataset.curseur;
-    else if (enOuverture()) txt = vortex.tient ? "Ça tourne" : survolAffiche ? NOMS[survolAffiche.k] || "" : "";
-    else if (enFin() && fx.dechire < 0.9) txt = "Arrache";
+    else if (enOuverture()) txt = ouv.tient ? NOMS[toutes[ouv.cible].k] || "" : proche >= 0 && procheD < 40 && Math.hypot(ouv.vx, ouv.vy) < 4 ? NOMS[toutes[posterDe[proche]].k] || "" : "";
+    else if (enFin() && surQR) txt = "Scanne-moi";
     curseur.classList.toggle("actif", !!txt);
     if (txt && curseurTxt.textContent !== txt) curseurTxt.textContent = txt;
   };
@@ -623,24 +681,9 @@ function demarrer(json, photoMur) {
 
   /* ═════════ La boucle */
   const horloge = new THREE.Clock();
-  const tmpV = new THREE.Vector3(), tmpL = new THREE.Vector3(), qV = new THREE.Quaternion(), qM = new THREE.Quaternion(), qF = new THREE.Quaternion(), eul = new THREE.Euler(), AXE_Y = new THREE.Vector3(0, 1, 0);
-  const RESSORT = gsap.parseEase("back.out(1.7)"), DOUX = gsap.parseEase("power2.inOut");
+  const tmpV = new THREE.Vector3(), tmpL = new THREE.Vector3(), tmpM = new THREE.Matrix4(), tientR = new THREE.Vector3();
   const recul = () => clamp(1.7 / camera.aspect, 1, 1.55);
-  let vitesse = 0, dernier = 0;
-  const poserAffiche = (p, temps) => {
-    const a = p.theta + vortex.angle;
-    let vx = Math.sin(a) * p.r, vy = p.yv + Math.sin(temps * 0.5 + p.phase) * 0.18, vz = Math.cos(a) * p.r - 2.5;
-    const ix = souris.sy * 0.12, iz = -souris.sx * 0.1;
-    [vy, vz] = [vy * Math.cos(ix) - vz * Math.sin(ix), vy * Math.sin(ix) + vz * Math.cos(ix)];
-    [vx, vy] = [vx * Math.cos(iz) - vy * Math.sin(iz), vx * Math.sin(iz) + vy * Math.cos(iz)];
-    const e = DOUX(p.t), m = p.mur;
-    p.m.position.set(lerp(vx, m.x, e), lerp(vy, m.y, e), lerp(vz, m.z, e));
-    qV.setFromEuler(eul.set(p.rx + Math.sin(temps * 0.4 + p.phase) * 0.1, Math.sin(a) * 0.7, p.rz));
-    qM.setFromEuler(eul.set(0, 0, m.rz));
-    p.m.quaternion.slerpQuaternions(qV, qM, e);
-    if (p.flip) p.m.quaternion.multiply(qF.setFromAxisAngle(AXE_Y, p.flip * Math.PI * 2));
-    return e;
-  };
+  let vitesse = 0, dernier = 0, surQR = false, dernierQR = -99;
   const scotchsVisibles = (sc, v) => { sc.mat.opacity = v * 0.92; sc.bandes.forEach((b) => { b.scale.x = Math.max(0.001, v); b.visible = v > 0.01; }); };
 
   const rendre = () => {
@@ -648,7 +691,8 @@ function demarrer(json, photoMur) {
     const t = tl.time();
     souris.sx = lerp(souris.sx, souris.x, 0.06); souris.sy = lerp(souris.sy, souris.y, 0.06);
     vitesse = lerp(vitesse, clamp(((lenis && lenis.velocity) || 0) * 0.006, -0.45, 0.45), 0.1);
-    if (!vortex.tient) { vortex.vitesse = lerp(vortex.vitesse, 0.12, 0.025); vortex.angle += vortex.vitesse * dt * (1 - clamp(t / 0.6, 0, 1)); }
+    ouv.vx = lerp(ouv.vx, ouv.dx, 0.5); ouv.vy = lerp(ouv.vy, ouv.dy, 0.5); ouv.dx = 0; ouv.dy = 0;
+    const vm = Math.hypot(ouv.vx, ouv.vy);
 
     // caméra
     const k = recul();
@@ -661,7 +705,6 @@ function demarrer(json, photoMur) {
     camera.position.copy(tmpV);
     camera.lookAt(tmpL);
     camera.updateMatrixWorld();
-    const focale = camera.position.length();
 
     // lampe de poche
     ndc.set(souris.sx, souris.sy);
@@ -679,39 +722,77 @@ function demarrer(json, photoMur) {
     majNuit(um, monde.nuit); um.uVis.value = monde.mur;
     mur.visible = monde.mur > 0.002;
 
-    // survol des affiches pendant l'ouverture
-    survolAffiche = null;
-    if (enOuverture() && !vortex.tient) {
-      ndc.set(souris.x, souris.y);
-      rayon.setFromCamera(ndc, camera);
-      const hit = rayon.intersectObjects([...affiches.map((p) => p.m), heros], false)[0];
-      if (hit) survolAffiche = hit.object === heros ? hp : affiches.find((p) => p.m === hit.object);
+    // les morceaux : le vent de la souris, l'affiche recollée, puis chacun à sa place sur le mur
+    morc.mesh.visible = monde.colle < 0.999;
+    if (morc.mesh.visible) {
+      if (monde.colle > 0.001) lacher();
+      uMo.uTime.value = temps; uMo.uApp.value = REDUIT ? 1 : monde.apparition; uMo.uColle.value = monde.colle;
+      uMo.uAlpha.value = 1 - lisse(clamp((monde.colle - 0.975) / 0.022, 0, 1));
+      const actif = enOuverture() && monde.colle < 0.001, E = tmpM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements;
+      const W = innerWidth, H = innerHeight, R = 190;
+      let cx = 0, cy = 0;
+      if (ouv.tient) { ndc.set(souris.x, souris.y); rayon.setFromCamera(ndc, camera); if (rayon.ray.intersectPlane(planTient, pointTient)) { cx = pointTient.x; cy = pointTient.y; } }
+      tientR.x = lerp(tientR.x, clamp(ouv.vy * 0.03, -0.6, 0.6), 0.12); tientR.y = lerp(tientR.y, clamp(ouv.vx * 0.03, -0.6, 0.6), 0.12); tientR.z = lerp(tientR.z, clamp(-ouv.vx * 0.008, -0.25, 0.25), 0.12);
+      uMo.uTientR.value.copy(tientR);
+      const ET = uMo.uEchTient.value, co = Math.cos(tientR.z), si = Math.sin(tientR.z);
+      let pi = -1, pd = 1e9;
+      for (let i = 0; i < NM; i++) {
+        const i3 = i * 3, i4 = i * 4;
+        let w = mTient[i4 + 3];
+        if (ouv.tient && posterDe[i] === ouv.cible) {
+          const [lx, ly] = locaux[i], k = 0.16 * mVif[i];
+          mTient[i4] += (cx + (co * lx - si * ly) * ET - mTient[i4]) * k;
+          mTient[i4 + 1] += (cy + (si * lx + co * ly) * ET - mTient[i4 + 1]) * k;
+          mTient[i4 + 2] += (4.5 - mTient[i4 + 2]) * k;
+          w += (1 - w) * 0.07 * mVif[i];
+        } else if (w > 0) w = w < 0.005 ? 0 : w * 0.82;
+        mTient[i4 + 3] = w;
+        if (actif) {
+          libre(i, temps, tmpA);
+          const qx = E[0] * tmpA[0] + E[4] * tmpA[1] + E[8] * tmpA[2] + E[12], qy = E[1] * tmpA[0] + E[5] * tmpA[1] + E[9] * tmpA[2] + E[13], qw = E[3] * tmpA[0] + E[7] * tmpA[1] + E[11] * tmpA[2] + E[15];
+          if (qw > 0.5) {
+            const sx = (qx / qw * 0.5 + 0.5) * W - souris.px, sy = (0.5 - qy / qw * 0.5) * H - souris.py, d = Math.hypot(sx, sy);
+            if (d < pd && w < 0.01) { pd = d; pi = i; }
+            if (d < R && vm > 0.4) {
+              // souffler : le morceau part dans le sens du geste, s'écarte un peu et tourne
+              const f = (1 - d / R) ** 2, wpp = (qw * 0.63) / H;
+              mVit[i3] += (ouv.vx * 11 + (sx / (d + 1)) * vm * 3) * wpp * f;
+              mVit[i3 + 1] -= (ouv.vy * 11 + (sy / (d + 1)) * vm * 3) * wpp * f;
+              mVit[i3 + 2] += vm * wpp * f * 5;
+              mSpinV[i] += (i % 2 ? 1 : -1) * vm * f * 0.3;
+            }
+          }
+        }
+        mVit[i3] += (-mOff[i3] * 2.0 - mVit[i3] * 1.6) * dt; mVit[i3 + 1] += (-mOff[i3 + 1] * 2.0 - mVit[i3 + 1] * 1.6) * dt; mVit[i3 + 2] += (-mOff[i3 + 2] * 2.0 - mVit[i3 + 2] * 1.6) * dt;
+        mOff[i3] += mVit[i3] * dt; mOff[i3 + 1] += mVit[i3 + 1] * dt; mOff[i3 + 2] += mVit[i3 + 2] * dt;
+        // la rotation revient doucement face à nous (au tour le plus proche) : les morceaux retrouvent leurs couleurs
+        const ecart = mSpin[i] - Math.round(mSpin[i] / 6.2832) * 6.2832;
+        mSpinV[i] += (-ecart * 2.2 - mSpinV[i] * 1.2) * dt;
+        mSpin[i] += mSpinV[i] * dt;
+      }
+      morc.attrs.aOff.needsUpdate = morc.attrs.aSpin.needsUpdate = morc.attrs.aTient.needsUpdate = true;
+      proche = pi; procheD = pd;
     }
 
-    // les affiches
-    [...affiches, hp].forEach((p) => {
+    // les affiches du mur : elles prennent le relais des morceaux quand tout est recollé
+    const affVis = lisse(clamp((monde.colle - 0.95) / 0.03, 0, 1));
+    toutes.forEach((p) => {
       if (p === hp && h.libre > 0.5) return;
-      const e = poserAffiche(p, temps);
-      p.survol = lerp(p.survol, survolAffiche === p ? 1 : 0, 0.15);
-      const ap = REDUIT ? 1 : clamp(monde.apparition * 1.6 - p.delai, 0, 1);
-      const s = (ap < 1 ? RESSORT(ap) : 1) * (1 + p.survol * 0.1);
-      let alpha = 1;
+      const m = p.mur;
+      p.m.position.set(m.x, m.y, m.z); p.m.rotation.set(0, 0, m.rz); p.m.scale.setScalar(1);
+      let alpha = affVis;
       if (p !== hp) {
         const c = clamp((monde.chute - p.delai) / 0.55, 0, 1);
-        if (c > 0) { p.m.position.y -= c * c * 9; p.m.position.z += c * 1.2; p.m.rotateZ(c * p.tourne); p.m.rotateX(c * 1.1); alpha = 1 - lisse(clamp((c - 0.4) / 0.6, 0, 1)); }
+        if (c > 0) { p.m.position.y -= c * c * 9; p.m.position.z += c * 1.2; p.m.rotateZ(c * p.tourne); p.m.rotateX(c * 1.1); alpha *= 1 - lisse(clamp((c - 0.4) / 0.6, 0, 1)); }
       }
-      p.m.scale.setScalar(Math.max(0.0001, s));
-      p.m.visible = alpha > 0.002 && s > 0.002;
+      p.m.visible = alpha > 0.002;
       if (!p.m.visible) return;
-      const u = p.m.material.uniforms, dist = camera.position.distanceTo(p.m.position);
-      u.uTime.value = temps; u.uBend.value = vitesse * (1 - e * 0.7);
-      u.uFlou.value = clamp(Math.abs(dist - focale) - 2.2, 0, 6) * 0.7 * (1 - e);
-      u.uGris.value = clamp((monde.grisX - p.mur.x) / 1.6, 0, 1) * (p === hp ? 1 - h.couleur : 1);
-      tmpV.copy(p.m.position).project(camera);
-      const derriereTitre = tmpV.x > -1.0 && tmpV.x < 0.25 && Math.abs(tmpV.y) < 0.34 ? 0.5 : 0;
-      u.uDim.value = (p === hp ? 0 : monde.dim * e) + Math.min(0.85, clamp((dist - focale) / 6, 0, 0.8) + derriereTitre) * (1 - e);
-      u.uGlow.value = (p === hp ? h.glow : 0) + p.survol * 0.7;
-      majNuit(u, monde.nuit * e * (p === hp ? 1 - h.libre : 1));
+      const u = p.m.material.uniforms;
+      u.uTime.value = temps; u.uBend.value = vitesse * 0.3; u.uFlou.value = 0;
+      u.uGris.value = clamp((monde.grisX - m.x) / 1.6, 0, 1) * (p === hp ? 1 - h.couleur : 1);
+      u.uDim.value = p === hp ? 0 : monde.dim;
+      u.uGlow.value = p === hp ? h.glow : 0;
+      majNuit(u, monde.nuit * (p === hp ? 1 - h.libre : 1));
       u.uAlpha.value = alpha;
     });
 
@@ -763,17 +844,40 @@ function demarrer(json, photoMur) {
     cibleCube.position.y = 0.85 + Math.sin(temps * 3) * 0.08; cibleCube.rotation.y = temps * 1.5;
     cible.scale.setScalar(Math.max(0.001, fx.cible));
 
-    // le mur final : arraché par le défilement (du centre vers les bords) et par la souris
-    murFin.mesh.visible = fx.murIn > 0.001;
-    if (murFin.mesh.visible) {
-      murFin.mesh.material.uniforms.uIn.value = fx.murIn;
-      const maintenant = performance.now() / 1000;
-      if (t < T.fin + 0.5) debutF.fill(1e9);
-      for (let i = 0; i < N_F; i++) {
-        const auto = clamp((fx.dechire * 1.35 - autoF[i]) / 0.25, 0, 1), main = clamp((maintenant - debutF[i]) / 0.9, 0, 1);
-        kF[i] = Math.max(auto, main);
+    // le code de la fin : la feuille claque, les morceaux arrivent, le survol les retourne
+    const fv = fx.feuille, uf = feuille.material.uniforms;
+    feuille.visible = fv > 0.001;
+    if (feuille.visible) {
+      feuille.position.z = (1 - Math.min(1, fv)) * 2.5; feuille.scale.setScalar(1.25 - 0.25 * fv);
+      uf.uCurl.value = Math.max(0, 0.7 * (1 - fv)); uf.uAlpha.value = clamp(fv * 4, 0, 1); uf.uTime.value = temps;
+    }
+    scotchsVisibles(scotchFeuille, fe.scotch);
+    tampon.visible = fx.tampon > 0.001; tampon.material.opacity = clamp(fx.tampon * 3, 0, 1); tampon.scale.setScalar(Math.max(0.001, 2.2 - 1.2 * fx.tampon));
+    code.mesh.visible = fx.qr > 0.001;
+    surQR = false;
+    if (code.mesh.visible) {
+      code.mesh.material.uniforms.uIn.value = fx.qr;
+      if (enFin()) {
+        ndc.set(souris.x, souris.y); rayon.setFromCamera(ndc, camera);
+        surQR = !!rayon.ray.intersectPlane(murPlan, pointBrut) && Math.abs(pointBrut.x - QX) < SQ / 2 && Math.abs(pointBrut.y - QY) < SQ / 2;
+        if (surQR && vm > 0.4) {
+          dernierQR = temps;
+          for (let i = 0; i < NC; i++) { const dx = posC[i][0] - pointBrut.x, dy = posC[i][1] - pointBrut.y; if (dx * dx + dy * dy < 0.18) cDernier[i] = temps; }
+        }
+        // personne ne touche ? une vague passe en diagonale et montre ce que cachent les morceaux
+        if (temps - dernierQR > 5 && temps > prochainBalayage) { balayage = temps; prochainBalayage = temps + 9; }
+        const pb = (temps - balayage) / 1.6;
+        if (pb >= 0 && pb <= 1) {
+          const front = lerp(-SQ * 0.75, SQ * 0.75, pb);
+          for (let i = 0; i < NC; i++) if (Math.abs((posC[i][0] - QX - (posC[i][1] - QY)) * 0.7071 - front) < 0.09) cDernier[i] = Math.max(cDernier[i], temps - 0.75);
+        }
       }
-      murFin.attrK.needsUpdate = true;
+      for (let i = 0; i < NC; i++) {
+        const cible = temps - cDernier[i] < 1.1 ? 1 : 0;
+        cEtat[i * 2] += (cible - cEtat[i * 2]) * 0.14;
+        cEtat[i * 2 + 1] = Math.sin(cEtat[i * 2] * Math.PI);
+      }
+      code.attrs.aEtat.needsUpdate = true;
     }
 
     poussieres.material.uniforms.uTime.value = temps; poussieres.material.uniforms.uVis.value = monde.poussiere;
@@ -825,7 +929,7 @@ function demarrer(json, photoMur) {
 
   gsap.ticker.add(() => { rendre(); majInterface(); });
 
-  /* ═════════ L'ouverture : le compteur s'efface, le tourbillon arrive */
+  /* ═════════ L'ouverture : le compteur s'efface, une pile d'affiches claque puis éclate en morceaux */
   gsap.set(TX.ville, { yPercent: 118 });
   gsap.set("#compteur-8", { yPercent: 110 });
   gsap.set(sec("ville"), { autoAlpha: 1 });
@@ -834,13 +938,13 @@ function demarrer(json, photoMur) {
     .to("#chargeur-n", { yPercent: -30, opacity: 0, duration: 0.6, ease: "power3.in" })
     .to(".chargeur-haut, .chargeur-bas", { opacity: 0, duration: 0.3 }, 0)
     .to("#chargeur", { clipPath: "inset(0% 0% 100% 0%)", duration: 1.0, ease: "expo.inOut" }, 0.35)
-    .fromTo(monde, { apparition: 0 }, { apparition: 1, duration: 2.4, ease: "power2.out" }, 0.5)
-    .fromTo(cam, { z: 30 }, { z: 14, duration: 2.6, ease: "expo.out" }, 0.45)
-    .fromTo(vortex, { vitesse: 2.4 }, { vitesse: 0.12, duration: 2.6, ease: "power2.out" }, 0.45)
+    .fromTo(monde, { apparition: 0 }, { apparition: 1, duration: 2.6, ease: "none" }, 0.55)
+    .fromTo(cam, { z: 19 }, { z: 14, duration: 2.6, ease: "expo.out" }, 0.45)
+    .fromTo(cam, { secousse: 0.5 }, { secousse: 0, duration: 0.7, ease: "power2.out", immediateRender: false }, 0.97)
     .to(TX.ville, { yPercent: 0, duration: 1.1, stagger: 0.035, ease: "expo.out" }, 1.0)
     .to(".chap-ville .surtitre, #ville-aide", { opacity: 1, duration: 0.6, stagger: 0.2 }, 1.5)
     .set("#chargeur", { display: "none" });
-  window.__scrap = { tl, st, T, yDe, lenis, vortex, fx, camera };
+  window.__scrap = { tl, st, T, yDe, lenis, ouv, fx, camera, monde };
 }
 
 /* ═════════ Défilement doux */

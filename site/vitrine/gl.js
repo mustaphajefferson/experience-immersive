@@ -1,7 +1,8 @@
 /* SCRAP — vitrine v2 · matériaux, shaders et textures dessinées
  * - affiche : papier qui flotte, se courbe avec la vitesse, s'arrache en entier depuis un coin
  *   (il roule puis se replie), flou de profondeur, lampe de poche et phares la nuit, scan, holo ;
- * - mur de nuit, plan du quartier, passants et voitures floutés, mosaïque instanciée (quartier, logo). */
+ * - mur de nuit, plan du quartier, mosaïque du quartier ;
+ * - les morceaux d'affiches de l'ouverture, et le QR code en morceaux de la fin. */
 import * as THREE from "three";
 
 const BRUIT = /* glsl */ `
@@ -453,55 +454,154 @@ export function textureMedaille() {
   return texture(c);
 }
 
-/* ─── Le mur final, à arracher : un collage d'affiches qui couvre l'écran.
- * aK (0 → 1) : chaque affiche pivote autour de son bord haut, s'envole et rapetisse. */
-const ARRACHE_VERT = /* glsl */ `
-  attribute vec3 aPos;
-  attribute vec4 aCell;
-  attribute float aRatio, aEch, aRot, aDel, aDir, aK;
-  uniform float uIn;
-  varying vec2 vUv; varying float vOmbre;
+/* ─── Les morceaux : chaque affiche du mur découpée en fragments déchirés.
+ * Ils dérivent dans le vide (ouverture), le vent de la souris les souffle, un appui en recolle une,
+ * puis au défilement chacun file à sa place exacte sur le mur et l'affiche se recompose. */
+const MORCEAUX_VERT = /* glsl */ `
+  attribute vec3 aMur, aTas, aNuage, aRot, aW, aPh, aOff, aDivers; // aDivers : rotation sur le mur, délai, graine
+  attribute vec2 aTaille;
+  attribute vec4 aCell, aTient;
+  attribute float aSpin;
+  uniform float uTime, uApp, uColle, uEch, uEchTas, uEchTient;
+  uniform vec3 uTientR;
+  varying vec2 vUv, vLoc; varying float vDech, vOmbre, vDim, vGraine;
+  mat3 rot(vec3 r) {
+    float a = cos(r.x), b = sin(r.x), c = cos(r.y), d = sin(r.y), e = cos(r.z), f = sin(r.z);
+    return mat3(1.0, 0.0, 0.0, 0.0, a, b, 0.0, -b, a) * mat3(c, 0.0, -d, 0.0, 1.0, 0.0, d, 0.0, c) * mat3(e, f, 0.0, -f, e, 0.0, 0.0, 0.0, 1.0);
+  }
   void main() {
-    float e = clamp(uIn * 1.7 - aDel, 0.0, 1.0), kin = 1.0 - pow(1.0 - e, 4.0);
-    float k = aK;
-    float s = aEch * mix(1.35, 1.0, kin) * step(0.0001, e) * (1.0 - smoothstep(0.55, 1.0, k));
-    vec2 q = position.xy * vec2(aRatio, 1.0) * s;
-    float ang = k * 2.3;
-    vec3 v = vec3(q.x, q.y - s * 0.5, 0.0);
-    v = vec3(v.x, v.y * cos(ang) + s * 0.5, -v.y * sin(ang));
-    float rz = aRot + aDir * k * 1.3, c = cos(rz), sn = sin(rz);
-    v.xy = vec2(c * v.x - sn * v.y, sn * v.x + c * v.y);
-    vec3 base = aPos + vec3(aDir * k * k * 2.2, k * k * 3.2, (1.0 - kin) * 5.0 + k * 3.0);
-    vUv = aCell.xy + uv * aCell.zw;
-    vOmbre = 1.0 - 0.4 * sin(ang);
-    gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(base + v, 1.0);
+    float aMurRz = aDivers.x, aDel = aDivers.y, aGraine = aDivers.z;
+    // libre : le nuage dérive doucement, le vent ajoute son décalage (aOff, calculé en JS)
+    vec3 libre = aNuage + vec3(sin(uTime * 0.31 + aPh.x) * 0.55, sin(uTime * 0.23 + aPh.y) * 0.4, cos(uTime * 0.27 + aPh.z) * 0.5) + aOff;
+    vec3 r = aRot + aW * uTime + vec3(aSpin * 0.8, aSpin, aSpin * 0.35);
+    // ouverture : la pile d'affiches claque puis éclate
+    float eA = clamp((uApp - 0.16) * 1.35 - aDel * 0.25, 0.0, 1.0), kA = 1.0 - pow(1.0 - eA, 4.0);
+    vec3 p = mix(aTas, libre, kA);
+    r = mix(vec3(0.0), r, kA);
+    float s = mix(uEchTas * smoothstep(0.0, 0.1, uApp), uEch, kA);
+    // tenu : recollé sous la souris
+    p = mix(p, aTient.xyz, aTient.w); r = mix(r, uTientR, aTient.w); s = mix(s, uEchTient, aTient.w);
+    // collé : chaque morceau file à sa place sur le mur
+    float eC = clamp((uColle - aDel * 0.4) / 0.6, 0.0, 1.0), kC = eC * eC * (3.0 - 2.0 * eC);
+    p = mix(p, aMur, kC) + vec3(0.0, 0.0, sin(kC * 3.14159) * 1.6);
+    r = mix(r, vec3(0.0, 0.0, aMurRz), kC);
+    s = mix(s, 1.0, kC);
+    mat3 R = rot(r);
+    vec3 v = R * vec3(position.xy * aTaille * s, 0.0);
+    vUv = aCell.xy + uv * aCell.zw; vLoc = uv; vGraine = aGraine;
+    vDech = (1.0 - kC) * (1.0 - aTient.w * 0.75);
+    vOmbre = 0.62 + 0.36 * abs((R * vec3(0.0, 0.0, 1.0)).z);
+    gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(p + v, 1.0);
+    // derrière le titre (à gauche), les morceaux s'assombrissent pour qu'on le lise
+    vec2 n = gl_Position.xy / gl_Position.w;
+    float zone = (1.0 - smoothstep(0.1, 0.35, n.x)) * (1.0 - smoothstep(0.3, 0.5, abs(n.y)));
+    vDim = 0.72 * zone * (1.0 - kC) * (1.0 - aTient.w) * kA;
   }
 `;
-const ARRACHE_FRAG = /* glsl */ `
-  uniform sampler2D uAtlas;
-  varying vec2 vUv; varying float vOmbre;
+const MORCEAUX_FRAG = /* glsl */ `
+  uniform sampler2D uAtlas; uniform float uAlpha;
+  varying vec2 vUv, vLoc; varying float vDech, vOmbre, vDim, vGraine;
+  ${BRUIT}
+  float bruit1(float x) { float i = floor(x); return mix(hash(vec2(i, vGraine)), hash(vec2(i + 1.0, vGraine)), smoothstep(0.0, 1.0, fract(x))); }
   void main() {
-    vec3 c = gl_FrontFacing ? texture2D(uAtlas, vUv).rgb : vec3(0.92, 0.91, 0.87);
-    gl_FragColor = vec4(c * vOmbre, 1.0);
+    // bords déchirés : une dentelure par bord, qui disparaît une fois le morceau recollé
+    float g = vDech * 0.1;
+    float dg = vLoc.x - bruit1(vLoc.y * 13.0) * g, dd = 1.0 - vLoc.x - bruit1(vLoc.y * 13.0 + 31.0) * g;
+    float db = vLoc.y - bruit1(vLoc.x * 13.0 + 57.0) * g, dh = 1.0 - vLoc.y - bruit1(vLoc.x * 13.0 + 83.0) * g;
+    float m = min(min(dg, dd), min(db, dh));
+    if (m < 0.0) discard;
+    vec3 papier = vec3(0.94, 0.93, 0.89) * (0.94 + 0.06 * hash(floor(vLoc * 60.0) + vGraine));
+    vec3 c = gl_FrontFacing ? texture2D(uAtlas, vUv).rgb : papier * mix(1.0, 0.72, vDech);
+    c = mix(c, papier, (1.0 - smoothstep(0.0, 0.035, m)) * step(0.001, vDech) * 0.9);
+    c *= vOmbre * (1.0 - vDim);
+    gl_FragColor = vec4(c, uAlpha);
     #include <colorspace_fragment>
   }
 `;
-export function murArrache(atlas, donnees) {
+const instancie = (donnees, champs, dynamiques) => {
   const plan = new THREE.PlaneGeometry(1, 1);
   const g = new THREE.InstancedBufferGeometry();
   g.index = plan.index;
   g.setAttribute("position", plan.getAttribute("position"));
   g.setAttribute("uv", plan.getAttribute("uv"));
-  const n = donnees.length;
-  const tab = (k, taille, dyn) => {
-    const a = new Float32Array(n * taille); donnees.forEach((d, i) => a.set([].concat(d[k] ?? 0), i * taille));
-    const attr = new THREE.InstancedBufferAttribute(a, taille); if (dyn) attr.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, attr); return attr;
-  };
-  tab("aPos", 3); tab("aCell", 4); tab("aRatio", 1); tab("aEch", 1); tab("aRot", 1); tab("aDel", 1); tab("aDir", 1);
-  const attrK = tab("aK", 1, true);
+  const n = donnees.length, attrs = {};
+  Object.entries({ ...champs, ...dynamiques }).forEach(([k, taille]) => {
+    const a = new Float32Array(n * taille); donnees.forEach((d, i) => a.set([].concat(d[k] ?? new Array(taille).fill(0)), i * taille));
+    const attr = new THREE.InstancedBufferAttribute(a, taille); if (k in dynamiques) attr.setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute(k, attr); attrs[k] = attr;
+  });
   g.instanceCount = n;
-  const m = new THREE.ShaderMaterial({ vertexShader: ARRACHE_VERT, fragmentShader: ARRACHE_FRAG, side: THREE.DoubleSide, uniforms: { uAtlas: { value: atlas }, uIn: { value: 0 } } });
+  return { g, attrs };
+};
+export function morceaux(atlas, donnees) {
+  const { g, attrs } = instancie(donnees, { aMur: 3, aTas: 3, aNuage: 3, aRot: 3, aW: 3, aPh: 3, aTaille: 2, aCell: 4, aDivers: 3 }, { aOff: 3, aSpin: 1, aTient: 4 });
+  const m = new THREE.ShaderMaterial({ vertexShader: MORCEAUX_VERT, fragmentShader: MORCEAUX_FRAG, side: THREE.DoubleSide, transparent: true,
+    uniforms: { uAtlas: { value: atlas }, uTime: { value: 0 }, uApp: { value: 0 }, uColle: { value: 0 }, uEch: { value: 1.45 }, uEchTas: { value: 1.35 }, uEchTient: { value: 1.9 }, uTientR: { value: new THREE.Vector3() }, uAlpha: { value: 1 } } });
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;
-  return { mesh, attrK };
+  return { mesh, attrs };
+}
+
+/* ─── Le code de la fin : un QR code dont chaque module est un morceau d'affiche.
+ * Face avant : noir (le code se lit). Au survol, le module se retourne et montre son bout d'affiche. */
+const QR_VERT = /* glsl */ `
+  attribute vec3 aCible, aDepart, aRot;
+  attribute vec4 aCell;
+  attribute float aDel;
+  attribute vec2 aEtat;
+  uniform float uIn, uTaille;
+  varying vec2 vUv, vLoc; varying float vOmbre; varying vec4 vCell;
+  mat3 rot(vec3 r) {
+    float a = cos(r.x), b = sin(r.x), c = cos(r.y), d = sin(r.y), e = cos(r.z), f = sin(r.z);
+    return mat3(1.0, 0.0, 0.0, 0.0, a, b, 0.0, -b, a) * mat3(c, 0.0, -d, 0.0, 1.0, 0.0, d, 0.0, c) * mat3(e, f, 0.0, -f, e, 0.0, 0.0, 0.0, 1.0);
+  }
+  void main() {
+    float e = clamp((uIn - aDel) / 0.35, 0.0, 1.0), k = 1.0 - pow(1.0 - e, 3.0);
+    vec3 p = mix(aDepart, aCible, k) + vec3(0.0, 0.0, sin(k * 3.14159) * 1.2);
+    vec3 r = mix(aRot, vec3(0.0), k) + vec3(0.0, aEtat.x * 3.14159, 0.0);
+    p.z += aEtat.y * 0.3;
+    float s = uTaille * mix(2.2, 1.02, k) * step(0.0001, e) * (1.0 + aEtat.y * 0.3);
+    mat3 R = rot(r);
+    vUv = aCell.xy + uv * aCell.zw; vLoc = uv; vCell = aCell;
+    vOmbre = 0.7 + 0.3 * abs((R * vec3(0.0, 0.0, 1.0)).z);
+    gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(p + R * vec3(position.xy * s, 0.0), 1.0);
+  }
+`;
+const QR_FRAG = /* glsl */ `
+  uniform sampler2D uAtlas;
+  varying vec2 vUv, vLoc; varying float vOmbre; varying vec4 vCell;
+  ${BRUIT}
+  void main() {
+    // au dos, l'image est retournée : on la remet à l'endroit
+    vec3 t = texture2D(uAtlas, gl_FrontFacing ? vUv : vec2(vCell.x + (1.0 - vLoc.x) * vCell.z, vUv.y)).rgb;
+    vec3 c = gl_FrontFacing ? vec3(0.006) + t * 0.012 + (hash(floor(vLoc * 12.0)) - 0.5) * 0.004 : t;
+    gl_FragColor = vec4(c * vOmbre, 1.0);
+    #include <colorspace_fragment>
+  }
+`;
+export function codeQR(atlas, donnees) {
+  const { g, attrs } = instancie(donnees, { aCible: 3, aDepart: 3, aRot: 3, aCell: 4, aDel: 1 }, { aEtat: 2 });
+  const m = new THREE.ShaderMaterial({ vertexShader: QR_VERT, fragmentShader: QR_FRAG, side: THREE.DoubleSide,
+    uniforms: { uAtlas: { value: atlas }, uIn: { value: 0 }, uTaille: { value: 0.1 } } });
+  const mesh = new THREE.Mesh(g, m);
+  mesh.frustumCulled = false;
+  return { mesh, attrs };
+}
+
+/* ─── La feuille blanche sur laquelle le code est collé (papier, bords déchirés) */
+export function textureFeuille() {
+  const [c, x] = toile(1024, 1024);
+  x.fillStyle = "#F3F1EA";
+  x.beginPath();
+  const pts = [];
+  const bord = (x0, y0, x1, y1) => { for (let i = 0; i <= 40; i++) { const t = i / 40, n = [-(y1 - y0), x1 - x0], l = Math.hypot(...n); pts.push([x0 + (x1 - x0) * t + (n[0] / l) * alea(-7, 7), y0 + (y1 - y0) * t + (n[1] / l) * alea(-7, 7)]); } };
+  bord(14, 14, 1010, 14); bord(1010, 14, 1010, 1010); bord(1010, 1010, 14, 1010); bord(14, 1010, 14, 14);
+  pts.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b)));
+  x.closePath(); x.fill();
+  x.save(); x.clip();
+  const im = x.getImageData(0, 0, 1024, 1024), d = im.data;
+  for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const n = (Math.random() - 0.5) * 10; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+  x.putImageData(im, 0, 0);
+  x.restore();
+  return texture(c);
 }

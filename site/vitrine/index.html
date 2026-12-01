@@ -37,16 +37,18 @@
   <div class="rideau" id="r-rouge" style="background:#FF0000"></div>
   <div class="rideau" id="r-plan" style="background:#E4E3DD"></div>
   <div class="rideau" id="r-nuit" style="background:#0B0B0B"></div>
-  <!-- sous le mur final : ce qu'on découvre en l'arrachant -->
+  <!-- la fin : à droite, le QR code en morceaux (3D) ; à gauche, le texte -->
   <div class="dessous" id="dessous">
-    <div class="dessous-logo" id="dessous-logo"><span>SCRAP<i></i></span></div>
-    <p class="dessous-titre" id="t-fin">Sors. Regarde. Ramasse.</p>
-    <div class="fin-actions" id="fin-actions">
-      <a class="bouton bouton--noir" href="../?app" data-curseur="Ouvrir">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M7 2h10v20H7zM11 18h2"/></svg>
-        Télécharger sur iPhone
-      </a>
-      <div class="qr"><img src="qr.svg" alt="QR code vers l'app SCRAP"><span class="mono">Scanne pour ouvrir l'app sur ton téléphone</span></div>
+    <div class="dessous-col">
+      <div class="dessous-logo" id="dessous-logo"><span>SCRAP<i></i></span></div>
+      <p class="dessous-titre" id="t-fin">Sors. Regarde.<br>Ramasse.</p>
+      <div class="fin-actions" id="fin-actions">
+        <a class="bouton bouton--noir" href="../?app" data-curseur="Ouvrir">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"><path d="M7 2h10v20H7zM11 18h2"/></svg>
+          Télécharger sur iPhone
+        </a>
+      </div>
+      <p class="mono fin-scan" id="fin-scan"><i></i>Scanne le code avec ton téléphone.<br>Chaque morceau cache une affiche : survole-le.</p>
     </div>
   </div>
   <canvas id="gl" aria-hidden="true"></canvas>
@@ -57,7 +59,7 @@
     <section class="chap chap-ville scrim-gauche" data-chap="ville">
       <p class="mono surtitre"><i></i>Une app pour collectionner la rue</p>
       <h1 class="titre-geant titre-ville" id="t-ville"><span class="ligne">Ta ville</span><span class="ligne">en morceaux.</span></h1>
-      <p class="mono sous" id="ville-aide">Glisse pour faire tourner · survole une affiche</p>
+      <p class="mono sous" id="ville-aide">Bouge la souris pour souffler · maintiens le clic pour recoller une affiche</p>
     </section>
     <section class="chap chap-bas scrim-bas" data-chap="passes">
       <p class="mono num-chap">01 — La rue</p>
@@ -130,10 +132,6 @@
         <strong>1 scrap · Soirées et fêtes</strong>
         <span>Rue Dénoyez · 650 m · 8 min à pied</span>
       </div>
-    </section>
-    <!-- 10 Fin : l'indice, devant le mur à arracher -->
-    <section class="chap chap-indice" data-chap="fin">
-      <p class="mono indice-fin"><i></i>Passe la souris sur le mur pour l'arracher</p>
     </section>
   </div>
 

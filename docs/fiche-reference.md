@@ -2,7 +2,7 @@
 
 *À lire au début de chaque nouvelle conversation. C'est la source de vérité du projet : si une décision change, on met cette fiche à jour.*
 
-Dernière mise à jour : 30.11.2026 (vitrine v2.2 en 3D, v1 gardée · app en v13 · plugin Figma en v5)
+Dernière mise à jour : 01.12.2026 (vitrine v2.3 en 3D, v1 gardée · app en v13 · plugin Figma en v5)
 
 ---
 
@@ -190,7 +190,7 @@ Les quatre existent aussi comme composants du plugin Figma, sous les mêmes noms
 
 - **Deux expériences derrière la même adresse.** Téléphone et tablette (écran tactile) : l'app. Ordinateur (souris ou pavé tactile) : la vitrine, `site/vitrine/`. Le choix se fait sur l'**écran et le pointeur** (`hover: hover` et `pointer: fine`), pas sur la fenêtre. `?app` force l'app, `?vitrine` force la vitrine (pour la montrer sur une tablette).
 - **v2 (depuis le 30.11.2026) : l'histoire d'une affiche**, en 3D au défilement. Une seule scène WebGL plein écran (Three.js) pilotée par une timeline GSAP ; le texte est dans une couche DOM devant la 3D (jamais d'ombre sur un texte masqué : la lisibilité passe par des voiles). Le fil rouge : *Seb Radix — Rank-O*. Dix chapitres :
-  1. **La ville** — compteur de chargement, puis un **tourbillon** d'une quarantaine d'affiches autour de « Ta ville en morceaux. » : titre aligné à gauche ; on le fait **tourner en glissant**, le **survol** affiche le nom, un clic retourne l'affiche (sans mention à l'écran), flou de profondeur, poussière, et la **graisse des lettres** du titre réagit au curseur. Au défilement, les affiches se collent au mur.
+  1. **La ville** — compteur de chargement, puis une pile d'affiches claque et **éclate en un millier de morceaux déchirés** qui flottent autour de « Ta ville en morceaux. » (titre à gauche ; la **graisse des lettres** réagit au curseur). La souris **souffle** les morceaux ; **maintenir le clic recolle** l'affiche du morceau le plus proche sous la souris (son nom s'affiche), lâcher la fait éclater. Au défilement, chaque morceau file à sa place exacte et **le mur se recompose**, puis la nuit tombe.
   2. **Le constat** — travelling le long du mur de nuit (photo de mur) ; la souris est une **lampe de poche** ; de temps en temps les **phares** d'une voiture balaient le mur (plus de silhouettes) ; huit **bandeaux** discrets nomment les catégories (Concert, Expo, Cinéma, Marché, Message politique, Street art, Graphisme, Soirée), puis tout passe au gris : « Et tu ne les regardes plus. »
   3. **Le regard** — « Sauf une. » : *Seb Radix* garde ses couleurs, la lumière va vers elle.
   4. **Le scan** — viseur photo ; le cadre rouge se cale sur les **quatre vrais coins** de l'affiche 3D ; grille de scan ; flash ; **N° 004 · Mythique**.
@@ -199,12 +199,12 @@ Les quatre existent aussi comme composants du plugin Figma, sous les mêmes noms
   7. **Les collections** — les 7 autres affiches Concerts arrivent par la droite, la carte se range dans la case vide : 7 → 8/8, **reflet qui balaie**, vague, et une **médaille 3D** « Collection complète » tombe en faisant trembler l'image.
   8. **Ton mur** — rideau rouge ; « Compose ton mur. » et les **quatre gestes de l'app**, cochés l'un après l'autre : **Superpose** (les cartes glissent et se chevauchent), **Scotche** (les bandes se déroulent), **Déchire** (des coins se soulèvent, l'image tremble), **Partage** (flash photo, « Ton mur est en ligne · Paris 20e »). Puis la caméra recule : ton mur (cadré de blanc) n'est qu'un mur parmi **des centaines**, qui **bougent** (houle, affiches qui se retournent ou sautent, caméra qui dérive) — « Ton mur. Ton quartier. » en **rouge dans des encadrés blancs**.
   9. **Sortir** — la caméra bascule au-dessus du plan de Belleville ; les cartes s'y plantent comme des panneaux (sans rebond) ; le chemin rouge mène au scrap qui manque.
-  10. **À toi** — un **mur de 900 affiches** claque et recouvre tout l'écran. « Passe la souris sur le mur pour l'arracher » : la souris **arrache** les affiches sur son passage (elles se décollent et s'envolent), et le défilement les arrache aussi, du centre vers les bords. Dessous : le fond rouge, le **logo SCRAP** géant, « Sors. Regarde. Ramasse. », bouton Télécharger et QR code.
+  10. **À toi** — fond rouge ; à gauche **SCRAP**, « Sors. Regarde. Ramasse. » et le bouton Télécharger ; à droite une feuille blanche claque et se scotche, et les morceaux reviennent former un **QR code qui se scanne vraiment** (il ouvre le site, donc l'app sur téléphone), avec le **carré rouge de SCRAP tamponné au centre**. Chaque module est un bout d'affiche : au survol il **se retourne** ; si personne n'y touche, une vague passe en diagonale toutes les 9 s.
 - **Texture du mur :** `site/vitrine/textures/mur.jpg` (photo Adobe Stock fournie par Goat, 2576 px) ; sans elle, une texture de béton est dessinée.
 - **Textes animés :** l'état de départ de chaque mot est posé dès le chargement (`immediateRender`), sinon le mot s'affiche, disparaît puis remonte.
 - **Interface :** sommaire des chapitres en bas à gauche (on peut sauter), barre de progression, titre du chapitre en haut, lien vers la **version 1**.
 - **La v1 est gardée telle quelle** dans `site/vitrine-v1/` (en ligne à `/vitrine-v1/`) : affiches à attraper, capture épinglée, rareté en piles, scrapbook jouable, pack, carte, affiches vivantes.
 - **Outils :** Three.js 0.170 (`site/vendor/three/`), GSAP 3.15 (ScrollTrigger, SplitText, ScrambleText, CustomEase…) et Lenis, **tous en local** : rien ne dépend d'un CDN le jour de la soutenance (sauf la police Inter).
-- **Fichiers v2 :** `vitrine/index.html`, `vitrine/vitrine.css`, `vitrine/histoire.js` (récit, caméra, timeline), `vitrine/gl.js` (shaders, mosaïque du quartier, mur à arracher, textures dessinées), `vitrine/textures/mur.jpg`, `vitrine/qr.svg`. Les temps du récit sont dans l'objet `T` en haut de `histoire.js` (un temps ≈ 0,9 écran de défilement).
-- **Si on change l'adresse du site**, régénérer le QR : `python3 -c "import qrcode, qrcode.image.svg; qrcode.make('URL', image_factory=qrcode.image.svg.SvgPathImage, box_size=10, border=1).save('site/vitrine/qr.svg')"` (et copier dans `site/vitrine-v1/`).
+- **Fichiers v2 :** `vitrine/index.html`, `vitrine/vitrine.css`, `vitrine/histoire.js` (récit, caméra, timeline), `vitrine/gl.js` (shaders, morceaux de l'ouverture, mosaïque du quartier, QR code en morceaux, textures dessinées), `vitrine/textures/mur.jpg`, `vitrine/qr.svg`. Les temps du récit sont dans l'objet `T` en haut de `histoire.js` (un temps ≈ 0,9 écran de défilement).
+- **Si on change l'adresse du site**, régénérer le QR de la fin : `pip install qrcode` puis `python3 site/tools/qr.py https://nouvelle-adresse/` (réécrit `const QR` dans `histoire.js`). Le `qr.svg` de la v1 se régénère à part.
 
